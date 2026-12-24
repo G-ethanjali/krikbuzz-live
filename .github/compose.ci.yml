@@ -1,0 +1,13 @@
+services:
+  db:
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d krik"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  redis:
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
