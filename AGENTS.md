@@ -1,0 +1,1 @@
+Read docs/PROGRESS.md and docs/TASKS.md first. Inspect git status and verify the last checkpoint. Follow docs/SPEC.md throughout. Keep the API contract, native ws, PostgreSQL authority, Sunset Luxe palette and existing license. Test each milestone and record evidence. Never push, deploy, delete data or spend money without approval.

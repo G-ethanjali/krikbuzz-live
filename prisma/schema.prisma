@@ -1,0 +1,63 @@
+generator client {
+ provider = "prisma-client-js"
+}
+datasource db {
+ provider = "postgresql"
+ url = env("DATABASE_URL")
+}
+model User {
+ id String @id @default(cuid())
+ name String
+ email String @unique
+ hash String
+ admin Boolean @default(false)
+ picks Pick[]
+ chats Chat[]
+}
+model Match {
+ id String @id
+ seq Int @default(0)
+ state Json
+ due DateTime @default(now())
+ running Boolean @default(true)
+ balls Ball[]
+ picks Pick[]
+ chats Chat[]
+}
+model Ball {
+ matchId String
+ match Match @relation(fields:[matchId],references:[id])
+ seq Int
+ cycle Int
+ data Json
+ at DateTime @default(now())
+ commentary String?
+ ai Boolean @default(false)
+ @@id([matchId,seq])
+ @@index([matchId,cycle,seq])
+ @@index([commentary,seq])
+}
+model Pick {
+ userId String
+ user User @relation(fields:[userId],references:[id])
+ matchId String
+ match Match @relation(fields:[matchId],references:[id])
+ cycle Int
+ innings Int
+ over Int
+ bucket String
+ points Int?
+ total Int?
+ @@id([matchId,cycle,innings,over,userId])
+ @@index([userId,matchId,cycle])
+}
+model Chat {
+ id Int @id @default(autoincrement())
+ userId String
+ user User @relation(fields:[userId],references:[id])
+ matchId String
+ match Match @relation(fields:[matchId],references:[id])
+ text String
+ at DateTime @default(now())
+ @@index([matchId,id])
+}

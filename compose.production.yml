@@ -1,0 +1,29 @@
+services:
+  db:
+    restart: unless-stopped
+    ports: !reset []
+  redis:
+    restart: unless-stopped
+    ports: !reset []
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on: [db, redis]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db:5432/krik?connection_limit=10
+      REDIS_URL: redis://redis:6379
+      TRUST_PROXY: "1"
+      ORIGIN: https://${DOMAIN:?}
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      DOMAIN: ${DOMAIN:?}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certs:/data
+volumes:
+  certs: {}

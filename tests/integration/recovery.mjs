@@ -1,0 +1,123 @@
+// Use an isolated schema and Redis namespace for controlled restart tests.
+import "dotenv/config";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
+import { setTimeout as sleep } from "node:timers/promises";
+const url = new URL(process.env.DATABASE_URL);
+assert.ok(["localhost", "127.0.0.1"].includes(url.hostname));
+url.searchParams.set("schema", "qa_" + Date.now());
+const origin = "http://127.0.0.1:3078";
+const env = {
+  ...process.env,
+  DATABASE_URL: url.href,
+  REDIS_URL: "redis://127.0.0.1:56379/14",
+  PORT: "3078",
+  ORIGIN: origin,
+  ADMIN_EMAIL: "admin@example.org",
+  ADMIN_PASSWORD: randomUUID(),
+  AI_KEY: "mock",
+  AI_MODEL: "test",
+  AI_URL: "http://127.0.0.1:3079",
+  CHANNEL: "qa" + Date.now(),
+};
+const mock = createServer(async (req, res) => {
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  const [system, user] = JSON.parse(body).messages;
+  const content = system.content.includes("chat")
+    ? "SAFE"
+    : JSON.stringify(JSON.parse(user.content).map((options) => options[0]));
+  res.end(JSON.stringify({ choices: [{ message: { content } }] }));
+}).listen(3079, "127.0.0.1");
+function run(...args) {
+  return spawn(process.execPath, args, {
+    env,
+    stdio: "inherit",
+    windowsHide: true,
+  });
+}
+const until = async (fn) => {
+  for (let i = 0; i < 120; i++) {
+    if (await fn()) return;
+    await sleep(400);
+  }
+  throw Error("timeout");
+};
+let proc, token;
+async function start() {
+  proc = run("--import", "tsx", "apps/api/index.ts");
+  await until(() =>
+    fetch(origin + "/api/health")
+      .then((r) => r.ok)
+      .catch(() => false),
+  );
+}
+async function stop() {
+  if (proc && proc.exitCode === null && proc.signalCode === null) {
+    const exit = once(proc, "exit");
+    proc.kill();
+    await exit;
+  }
+}
+async function api(path, body, code = 200) {
+  const r = await fetch(
+    origin + "/api/" + (path.startsWith("/") ? "matches/demo" + path : path),
+    {
+      headers: {
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      method: body ? "POST" : "GET",
+      body: JSON.stringify(body),
+    },
+  );
+  assert.equal(r.status, code, path);
+  return r.json();
+}
+try {
+  assert.equal(
+    (
+      await once(
+        run("node_modules/prisma/build/index.js", "migrate", "deploy"),
+        "exit",
+      )
+    )[0],
+    0,
+  );
+  assert.equal(
+    (await once(run("--import", "tsx", "apps/api/admin.ts"), "exit"))[0],
+    0,
+  );
+  await start();
+  token = (
+    await api("auth/login", {
+      email: env.ADMIN_EMAIL,
+      password: env.ADMIN_PASSWORD,
+    })
+  ).token;
+  await api("/simulate", { running: false });
+  const seq = (await api("matches"))[0].seq;
+  await api("/chat", { text: "<b>literal</b>" });
+  await stop();
+  await start();
+  assert.equal((await api("matches"))[0].seq, seq);
+  assert.equal((await api("/chat"))[0].text, "<b>literal</b>");
+  await api("/simulate", {});
+  await until(async () => (await api("matches"))[0].seq > 0);
+  await api("/predictions", { innings: 1, over: 1, bucket: "0-5" }, 409);
+  await api("/predictions", { innings: 1, over: 2, bucket: "6-10" });
+  await until(async () => (await api("/leaderboard")).length === 1);
+  const [row] = await api("/predictions");
+  assert.equal(row.points, row.total >= 6 && row.total <= 10 ? 10 : 3);
+  assert.equal((await api("/leaderboard"))[0].settled, 1);
+  assert.ok((await api("/balls?since=0")).balls[0].ai);
+  console.log(
+    "Restart, admin, chat, mock provider, lock and settlement passed",
+  );
+} finally {
+  await stop();
+  mock.close();
+}

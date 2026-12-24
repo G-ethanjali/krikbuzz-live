@@ -1,0 +1,50 @@
+# Krikbuzz Live operations
+
+## Local Windows
+
+Use Node 22.12 or compatible newer 22, npm and Docker Compose. From the repository root, keep the generated ignored .env. On a fresh machine copy .env.example to .env, generate two independent secrets with node -e "console.log(require('crypto').randomBytes(32).toString('hex'))" twice, set DB_PASSWORD and the same password in DATABASE_URL, then set JWT_SECRET. Do this before first database initialization. Never check in credentials. The Redis URL and ORIGIN defaults are for local use.
+
+```powershell
+docker compose up -d
+npm ci
+npx prisma generate
+npm run db
+npm run build
+npm start
+```
+
+Open http://localhost:3000 with that exact hostname for WebSocket origin matching. Fastify serves both the UI and API. Rebuild after UI changes and restart after server changes. /api/health checks liveness. /api/ready queries both stores. The local simulator runs as long as the process is running.
+
+To create a new admin, use a new address. The script cannot promote existing accounts. Use a private terminal.
+
+```powershell
+$env:ADMIN_EMAIL = Read-Host 'Admin email'
+$env:ADMIN_PASSWORD = (Get-Credential -UserName $env:ADMIN_EMAIL -Message 'Choose a long unique password').GetNetworkCredential().Password
+try { node --import tsx apps/api/admin.ts } finally { Remove-Item Env:ADMIN_PASSWORD,Env:ADMIN_EMAIL }
+```
+
+Sign in and open the account menu to pause or resume. Signup always creates a fan. Email ownership is unverified. Bearer sessions last eight hours, are kept in sessionStorage, and expire locally on 401. Use a dedicated origin.
+
+## AI
+
+Set AI_KEY, AI_MODEL and AI_URL for an authorized OpenAI-compatible chat completions endpoint, then restart. Use HTTPS. Default model and URL are configuration examples only. Confirm availability, data retention, residency, cost and capacity with the provider before enabling. Questions and messages are sent for classification and commentary uses match facts. No email or password is sent. Without credentials the server rejects chat with 503 following local abuse rejection, answers known intents locally and stores factual commentary. Invalid output fails closed. Commentary uses a constrained vocabulary and a batch of up to eight pending deliveries, with two attempts and four seconds per attempt. At the nominal cadence plan for roughly 33,000 deliveries/day plus fan requests, potentially more provider requests with retries. Fallback lines are final and are not automatically regenerated. Provider calls and quotas are unverified.
+
+## Verification
+
+Run npm run check, npm run lint, npm test, npm run build and npm audit. With a running development instance and at least five balls, run node tests/integration/api.mjs, node tests/load/socket.mjs and npm run e2e. Edge is used locally and Playwright Chromium on CI. Integration and browser tests write fan accounts and picks. Use a test database. The recovery script node tests/integration/recovery.mjs creates a separate timestamped QA schema on local PostgreSQL, uses Redis DB 14 and loopback ports 3078–3079, and leaves the test schema intact. It simulates the AI provider. Avoid running against a production environment. The load test accepts TEST_URL and compares wall clocks, so remote machines need synchronized clocks.
+
+## Production
+
+Requires an approved always-on Docker host with persistent storage, DNS, external uptime monitoring, backups and coverage through 31 January 2027. Sleeping services break the simulator. Neither hosting nor an external account has been provisioned. Do not reuse development secrets or data. On the authorized host set .env as above plus DOMAIN to the public DNS hostname without scheme. Point DNS at the host. Allow 80 and 443 to Caddy. Use Compose supporting !reset. The overlay removes database and Redis host ports. Use an independent project name to isolate the production volume.
+
+```sh
+docker compose -p krik-prod -f docker-compose.yml -f compose.production.yml config -q
+docker compose -p krik-prod -f docker-compose.yml -f compose.production.yml up -d --build
+docker compose -p krik-prod -f docker-compose.yml -f compose.production.yml ps
+```
+
+Caddy handles TLS and WSS forwarding. The app deploys migrations before listening. Provide ADMIN_EMAIL and ADMIN_PASSWORD via the host secret environment only for the one-time command docker compose -p krik-prod -f docker-compose.yml -f compose.production.yml exec -e ADMIN_EMAIL -e ADMIN_PASSWORD app node --import tsx apps/api/admin.ts and clear them immediately. Confirm HTTPS, WSS replay and admin access. Schedule encrypted database backups, restore drills, disk and provider quota alerts, and external readiness and sequence advancement checks. Do not expose the app directly with TRUST_PROXY enabled. A Docker restart policy recovers process exits, not all unhealthy states.
+
+## API choices
+
+See openapi.json. Matches return a snapshot array, leaderboard and chat return arrays, and a prediction returns the saved row. Only demo exists. REST replay is ascending with a maximum of 1000 deliveries per page. Use the last seq as since until caught up. WebSocket uses /ws?matchId=demo&since=0. Over numbers in picks are one-based. The server offers only the next eligible over. The first attempt locks the over, even for illegal balls. A partial final over settles on its actual runs. Unstarted overs are unscored. Ten points for exact and three for either adjacent bucket is provisional and centralized in packages/shared. Rankings reset per cycle and show the top 500. Teams, players and scorecards are embedded in the current Match state and immutable delivery facts retain cycle history. All generated dismissals are bowled. No-balls and wides only carry a single extra. Byes and leg byes are singles. This intentionally models a subset of events.
