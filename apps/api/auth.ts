@@ -43,6 +43,14 @@ export function auth(app: FastifyInstance) {
           row = await db.user.findUnique({ where: { email } });
           if (!row || !(await argon.verify(row.hash, password)))
             return fail(401, "Invalid credentials");
+          await db.user.update({
+            where: { id: row.id },
+            data: {
+              lastLogin: new Date(),
+              loginCount: { increment: 1 },
+              events: { create: {} },
+            },
+          });
         }
         const { id, name, admin } = row;
         return { token: app.jwt.sign({ sub: id }), user: { id, name, admin } };

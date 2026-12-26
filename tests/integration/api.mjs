@@ -32,6 +32,8 @@ const session = (await call("auth/login", creds)).data;
 token = session.token;
 assert.equal(session.user.admin, false);
 await call("/simulate", {}, 403);
+for (const route of ["overview", "users", "login-events"])
+  await call("admin/" + route, undefined, 403);
 for (const n of ["-1", "1.1", "NaN", "9007199254740992"])
   await call("/balls?since=" + n, undefined, 400);
 const [{ state: s, seq }] = (await call("matches")).data;
@@ -62,5 +64,14 @@ assert.match(
 );
 for (let i = 0; i < 5; i++) await call("/chat", { text: "idiot" }, 422);
 await call("/chat", { text: "hello" }, 429);
+// Redis TIME is authoritative. Allow for Docker VM clock drift against the Node host.
+await new Promise((resolve) => setTimeout(resolve, 11000));
+const burst = await Promise.all(
+  Array.from({ length: 6 }, () => call("/chat", { text: "idiot" }, 0)),
+);
+assert.deepEqual(
+  burst.map((r) => r.status).sort(),
+  [422, 422, 422, 422, 422, 429],
+);
 await call("/ask", { question: "a".repeat(6000) }, 413);
 console.log("API checks passed", seq, over);

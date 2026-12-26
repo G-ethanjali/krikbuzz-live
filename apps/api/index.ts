@@ -1,3 +1,5 @@
+import { Readable } from "node:stream";
+import { randomUUID } from "node:crypto";
 import Fastify from "fastify";
 import jwt from "@fastify/jwt";
 import helmet from "@fastify/helmet";
@@ -5,7 +7,7 @@ import limit from "@fastify/rate-limit";
 import { resolve } from "node:path";
 import { z } from "zod";
 import { auth, fail, fan } from "./auth";
-import { answer, comment, moderate } from "./ai";
+import { answer, comment, moderate, providerStatus } from "./ai";
 import {
   db,
   env,
@@ -23,7 +25,14 @@ import { sockets } from "./socket";
 import { prediction, sequence } from "../../packages/shared";
 import { upcoming } from "../../packages/cricket-engine";
 const app = Fastify({
-  logger: { redact: ["req.headers.authorization"] },
+  logger: {
+    redact: ["req.headers.authorization"],
+    serializers: {
+      req(request) {
+        return { method: request.method, path: request.url?.split("?")[0] };
+      },
+    },
+  },
   bodyLimit: 4096,
   trustProxy:
     process.env.TRUST_PROXY === "1"
@@ -42,18 +51,16 @@ await app.register(jwt, {
 app.setErrorHandler((e: Error & { statusCode?: number }, req, res) => {
   const code = e instanceof z.ZodError ? 400 : e.statusCode || 500;
   if (code === 500) req.log.error(e);
-  res
-    .code(code)
-    .send({
-      message:
-        code === 400
-          ? "Invalid input"
-          : code === 429
-            ? "Too many requests. Try again shortly."
-            : code === 500
-              ? "Server unavailable"
-              : e.message,
-    });
+  res.code(code).send({
+    message:
+      code === 400
+        ? "Invalid input"
+        : code === 429
+          ? "Too many requests. Try again shortly."
+          : code === 500
+            ? "Server unavailable"
+            : e.message,
+  });
 });
 app.get("/api/ready", { config: { rateLimit: false } }, async () => {
   await redis.ping();
@@ -61,28 +68,56 @@ app.get("/api/ready", { config: { rateLimit: false } }, async () => {
   return { status: "ready" };
 });
 app.get("/api/health", async () => ({ status: "ok" }));
+import { dashboard, owner } from "./dashboard";
 auth(app);
+app.get("/api/ai/status", async () => ({ status: providerStatus() }));
+dashboard(app);
 app.get("/api/matches", async () => {
-  if (hosted) await tick();
   return [await match()];
 });
 const base = "/api/matches/demo/";
-app.get(base + "balls", async (req) => {
+app.get(base + "balls", async (req, reply) => {
   const { since } = z.strictObject({ since: sequence }).parse(req.query);
-  return {
-    balls: since >= 2147483647 ? [] : await replay(since, 2147483647, 1000),
-  };
+  const { seq } = await match();
+  async function* stream() {
+    let cursor = since;
+    yield '{"balls":[';
+    while (cursor < seq) {
+      const page = await replay(cursor, seq);
+      if (!page.length) throw Error("Missing replay page");
+      for (const ball of page) {
+        if (ball.seq !== cursor + 1) throw Error("Missing delivery");
+        yield (cursor === since ? "" : ",") + JSON.stringify(ball);
+        cursor = ball.seq;
+      }
+    }
+    yield "]}";
+  }
+  return reply
+    .type("application/json")
+    .send(Readable.from(stream(), { objectMode: false }));
 });
 app.post(base + "simulate", async (req) => {
-  if (!(await fan(req)).admin) fail(403, "Admin only");
+  const adminId = await owner(req);
   const { running } = z
     .strictObject({ running: z.boolean().default(true) })
     .parse(req.body ?? {});
-  return db.match.update({
-    where: { id },
-    data: { running },
-    select: { running: true },
-  });
+  const [result] = await db.$transaction([
+    db.match.update({
+      where: { id },
+      data: { running },
+      select: { running: true },
+    }),
+    db.adminAudit.create({
+      data: {
+        adminId,
+        action: running ? "start" : "stop",
+        target: id,
+        outcome: "success",
+      },
+    }),
+  ]);
+  return result;
 });
 app.post(base + "predictions", async (req) => {
   const user = await fan(req),
@@ -136,9 +171,17 @@ app.post(base + "chat", async (req) => {
     .strictObject({ text: z.string().trim().min(1).max(300) })
     .parse(req.body);
   const count = await redis.eval(
-    "local n=redis.call('incr',KEYS[1]);if n==1 then redis.call('expire',KEYS[1],10) end;return n",
+    `local t=redis.call('TIME')
+    local now=t[1]*1000000+t[2]
+    redis.call('ZREMRANGEBYSCORE',KEYS[1],'-inf',now-10000000)
+    local n=redis.call('ZCARD',KEYS[1])
+    if n>=5 then return 6 end
+    redis.call('ZADD',KEYS[1],now,ARGV[1])
+    redis.call('EXPIRE',KEYS[1],10)
+    return n+1`,
     1,
-    "chat:" + userId,
+    "chat:rolling:" + userId,
+    randomUUID(),
   );
   if (Number(count) > 5) fail(429, "Slow down");
   await moderate(text);
@@ -164,6 +207,7 @@ const hosted = process.env.VERCEL === "1";
 if (!hosted) {
   const { default: serve } = await import("@fastify/static");
   await app.register(serve, { root: resolve("apps/web/dist") });
+  app.get("/admin", (_, reply) => reply.sendFile("index.html"));
 }
 await init();
 const stop = await sockets(app);
@@ -181,7 +225,7 @@ function job(fn: () => Promise<void>, ms: number) {
     }
   }, ms);
 }
-const sim = hosted ? undefined : job(tick, 200),
+const sim = job(tick, 200),
   worker = job(comment, 1000);
 if (hosted) await app.ready();
 else

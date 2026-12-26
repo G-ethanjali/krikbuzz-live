@@ -1,5 +1,6 @@
 // Use an isolated schema and Redis namespace for controlled restart tests.
 import "dotenv/config";
+import { PrismaClient } from "@prisma/client";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
@@ -29,7 +30,12 @@ const mock = createServer(async (req, res) => {
   const [system, user] = JSON.parse(body).messages;
   const content = system.content.includes("chat")
     ? "SAFE"
-    : JSON.stringify(JSON.parse(user.content).map((options) => options[0]));
+    : JSON.stringify(
+        JSON.parse(user.content).map(({ seq, duel, result }) => ({
+          seq,
+          line: duel + " - " + result + ".",
+        })),
+      );
   res.end(JSON.stringify({ choices: [{ message: { content } }] }));
 }).listen(3079, "127.0.0.1");
 function run(...args) {
@@ -92,6 +98,8 @@ try {
     0,
   );
   await start();
+  for (const route of ["overview", "users", "login-events"])
+    await api("admin/" + route, undefined, 401);
   token = (
     await api("auth/login", {
       email: env.ADMIN_EMAIL,
@@ -99,6 +107,38 @@ try {
     })
   ).token;
   await api("/simulate", { running: false });
+  assert.equal((await api("admin/overview")).uniqueLogins, 1);
+  const users = await api("admin/users?role=admin&q=example");
+  assert.equal(users.rows[0].loginCount, 1);
+  assert.ok(!("hash" in users.rows[0]));
+  assert.equal(
+    (await api("admin/login-events")).rows[0].userId,
+    users.rows[0].id,
+  );
+  await api("admin/users?page=0", undefined, 400);
+  if (process.env.ADMIN_BROWSER) {
+    const { chromium } = await import("@playwright/test");
+    const browser = await chromium.launch({ channel: "msedge" });
+    try {
+      const page = await browser.newPage();
+      await page.addInitScript(
+        (session) => (sessionStorage.session = JSON.stringify(session)),
+        { token, user: users.rows[0] },
+      );
+      await page.goto(origin + "/admin");
+      await page.getByText(env.ADMIN_EMAIL).waitFor();
+      await page.screenshot({ path: "test-results/operations.png" });
+      await page.getByText("View login activity").click();
+      await page.getByText("success", { exact: true }).waitFor();
+      await page.setViewportSize({ width: 320, height: 760 });
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= 320),
+      );
+      console.log("Admin browser passed");
+    } finally {
+      await browser.close();
+    }
+  }
   const seq = (await api("matches"))[0].seq;
   await api("/chat", { text: "<b>literal</b>" });
   await stop();
@@ -114,6 +154,54 @@ try {
   assert.equal(row.points, row.total >= 6 && row.total <= 10 ? 10 : 3);
   assert.equal((await api("/leaderboard"))[0].settled, 1);
   assert.ok((await api("/balls?since=0")).balls[0].ai);
+  if (process.env.EXTENDED_QA) {
+    const db = new PrismaClient({ datasourceUrl: url.href });
+    try {
+      assert.equal(
+        await db.adminAudit.count({ where: { adminId: users.rows[0].id } }),
+        2,
+      );
+      const before = (
+        await db.match.findUniqueOrThrow({ where: { id: "demo" } })
+      ).seq;
+      await sleep(61000);
+      const rows = await db.ball.findMany({
+        where: { seq: { gt: before } },
+        orderBy: { seq: "asc" },
+      });
+      const gaps = rows.slice(1).map((b, i) => +b.at - Number(rows[i].at));
+      console.log(
+        "Independence",
+        before,
+        rows.length,
+        rows[0].at,
+        rows.at(-1).at,
+        Math.max(...gaps),
+      );
+      assert.ok(rows.length >= 20 && Math.max(...gaps) <= 3000);
+      await api("/simulate", { running: false });
+      const last = (await api("matches"))[0].seq;
+      await db.ball.createMany({
+        data: Array.from({ length: 1050 }, (_, i) => ({
+          matchId: "demo",
+          cycle: 1,
+          seq: last + i + 1,
+          data: { seq: last + i + 1 },
+          commentary: "fixture",
+        })),
+      });
+      await db.match.update({
+        where: { id: "demo" },
+        data: { seq: last + 1050 },
+      });
+      const { balls } = await api("/balls?since=" + last);
+      assert.equal(balls.length, 1050);
+      balls.forEach((b, i) => assert.equal(b.seq, last + i + 1));
+      console.log("1050 HTTP deliveries ordered");
+    } finally {
+      await db.$disconnect();
+    }
+  }
   console.log(
     "Restart, admin, chat, mock provider, lock and settlement passed",
   );

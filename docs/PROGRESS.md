@@ -1,4 +1,8 @@
-# Phase 8 • local verification, public release pending
+# 26 December 2026 • competition verification
+
+Started from clean d099b39. Migration 002 applied to local PostgreSQL. Extended recovery on a new schema passed owner provisioning and Edge dashboard, login audit, pause/restart, chat persistence, mock commentary, locking and settlement. Sequence 14 advanced to 38 during 61 seconds without match requests. Long HTTP replay returned 1,050 ordered fixture deliveries. Final local socket sample measured p95 32 ms, maximum 34 ms. Public samples varied from 364 to 3,557 ms maximum. No release authorized. See M1-M7-COMPLIANCE.md for current evidence and limitations.
+
+## Historical checkpoint
 
 As of 24 December 2026 the workspace on main has uncommitted local implementation changes. History and license preserved. No push, purchase or public deployment. See docs/SPEC.md, TASKS.md and RUNBOOK.md.
 

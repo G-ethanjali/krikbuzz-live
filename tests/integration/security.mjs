@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { createSigner } from "fast-jwt";
 import { randomUUID } from "node:crypto";
 import WebSocket from "ws";
-const origin = "http://127.0.0.1:3000";
+const origin = process.env.TEST_URL || "http://127.0.0.1:3000";
+assert.ok(["127.0.0.1", "localhost"].includes(new URL(origin).hostname));
 const post = (path, data, token) =>
   fetch(origin + "/api/" + path, {
     method: "POST",
@@ -62,7 +63,7 @@ for (const [query, host] of [
 ]) {
   await new Promise((resolve, reject) => {
     const ws = new WebSocket(
-      "ws://127.0.0.1:3000/ws?matchId=demo&since=" + query,
+      origin.replace("http", "ws") + "/ws?matchId=demo&since=" + query,
       { origin: host, handshakeTimeout: 3000 },
     );
     ws.on("open", () => {

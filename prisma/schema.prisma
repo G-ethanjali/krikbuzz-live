@@ -11,6 +11,11 @@ model User {
  email String @unique
  hash String
  admin Boolean @default(false)
+ registered DateTime? @default(now())
+ lastLogin DateTime?
+ loginCount Int @default(0)
+ events LoginEvent[]
+ @@index([registered,id])
  picks Pick[]
  chats Chat[]
 }
@@ -60,4 +65,22 @@ model Chat {
  text String
  at DateTime @default(now())
  @@index([matchId,id])
+}
+model LoginEvent {
+ id Int @id @default(autoincrement())
+ userId String
+ user User @relation(fields:[userId],references:[id])
+ at DateTime @default(now())
+ type String @default("login")
+ result String @default("success")
+ @@index([at,userId])
+}
+model AdminAudit {
+ id Int @id @default(autoincrement())
+ adminId String
+ at DateTime @default(now())
+ action String
+ target String
+ outcome String
+ @@index([adminId,at])
 }

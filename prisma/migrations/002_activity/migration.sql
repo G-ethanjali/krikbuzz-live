@@ -1,0 +1,15 @@
+ALTER TABLE "User" ADD COLUMN registered TIMESTAMP(3),
+ ADD COLUMN "lastLogin" TIMESTAMP(3), ADD COLUMN "loginCount" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "User" ALTER COLUMN registered SET DEFAULT CURRENT_TIMESTAMP;
+CREATE INDEX "User_registered_id_idx" ON "User"(registered,id);
+CREATE TABLE "LoginEvent" (
+ id SERIAL PRIMARY KEY, "userId" TEXT NOT NULL REFERENCES "User"(id) ON UPDATE CASCADE,
+ at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ type TEXT NOT NULL DEFAULT 'login', result TEXT NOT NULL DEFAULT 'success'
+);
+CREATE INDEX "LoginEvent_at_userId_idx" ON "LoginEvent"(at,"userId");
+CREATE TABLE "AdminAudit" (
+ id SERIAL PRIMARY KEY, "adminId" TEXT NOT NULL, at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ action TEXT NOT NULL, target TEXT NOT NULL, outcome TEXT NOT NULL
+);
+CREATE INDEX "AdminAudit_adminId_at_idx" ON "AdminAudit"("adminId",at);
