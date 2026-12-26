@@ -62,7 +62,10 @@ app.get("/api/ready", { config: { rateLimit: false } }, async () => {
 });
 app.get("/api/health", async () => ({ status: "ok" }));
 auth(app);
-app.get("/api/matches", async () => [await match()]);
+app.get("/api/matches", async () => {
+  if (hosted) await tick();
+  return [await match()];
+});
 const base = "/api/matches/demo/";
 app.get(base + "balls", async (req) => {
   const { since } = z.strictObject({ since: sequence }).parse(req.query);
@@ -178,7 +181,7 @@ function job(fn: () => Promise<void>, ms: number) {
     }
   }, ms);
 }
-const sim = job(tick, hosted ? 1000 : 200),
+const sim = hosted ? undefined : job(tick, 200),
   worker = job(comment, 1000);
 if (hosted) await app.ready();
 else

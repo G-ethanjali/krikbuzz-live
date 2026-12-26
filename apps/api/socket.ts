@@ -1,12 +1,13 @@
 import { WebSocketServer, WebSocket } from "ws";
 import type { FastifyInstance } from "fastify";
 import { sequence } from "../../packages/shared";
-import { redis, channel, match, replay, env } from "./store";
+import { redis, channel, match, replay, env, tick } from "./store";
 export async function sockets(app: FastifyInstance) {
   const server = new WebSocketServer({ noServer: true, maxPayload: 1024 });
   const sub = redis.duplicate(),
     clients = new Map<WebSocket, { cursor: number; alive: boolean }>();
   await sub.subscribe(channel);
+  let timer: ReturnType<typeof setInterval> | undefined;
   app.server.on("upgrade", (req, socket, head) => {
     if (!req.url?.startsWith("/ws?")) return socket.destroy();
     const u = new URL(req.url, env.ORIGIN),
@@ -22,12 +23,25 @@ export async function sockets(app: FastifyInstance) {
       return socket.destroy();
     server.handleUpgrade(req, socket, head, (ws) => {
       clients.set(ws, { cursor: n.data, alive: true });
+      if (process.env.VERCEL === "1" && clients.size === 1) {
+        timer = setInterval(async () => {
+          try {
+            await tick();
+            await flush();
+          } catch (error) {
+            app.log.error(error);
+          }
+        }, 3000);
+      }
       ws.on("pong", () => {
         const c = clients.get(ws);
         if (c) c.alive = true;
       });
       ws.on("error", () => ws.terminate());
-      ws.on("close", () => clients.delete(ws));
+      ws.on("close", () => {
+        clients.delete(ws);
+        if (!clients.size) clearInterval(timer);
+      });
       void flush();
     });
   });
@@ -80,6 +94,7 @@ export async function sockets(app: FastifyInstance) {
       }
     }, 15000);
   return () => {
+    clearInterval(timer);
     clearInterval(poll);
     clearInterval(ping);
     sub.disconnect();
