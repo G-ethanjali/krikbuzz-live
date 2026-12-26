@@ -1,5 +1,7 @@
 # Competition walkthrough
 
+Check readiness and observe the sequence across a minute without traffic before the demo. Show the AI flag for each generated line and distinguish factual fallback. Verify the owner session privately before showing aggregate metrics. Keep user details off screen.
+
 ```mermaid
 flowchart LR
   Browser <-->|REST and native WS| Fastify

@@ -1,5 +1,13 @@
 # Competition acceptance record · 26 December 2026
 
+## Main release preflight
+
+On 26 December the existing Vercel preview returned 200 for the home page, health and readiness. The admin route returned 404. During 61 seconds without requests from the tester the sequence advanced from 1,469 to 1,470. HTTP returned 1,000 of 1,050 requested records. WSS replayed all 1,050 in order. Native WSS delivered 200 timed events to 50 clients with 255 replay events, estimated p95 419 ms and maximum 481 ms using the HTTP Date bounds below. This sample does not establish continuous hosting.
+
+The revised build passed type checking, lint, six unit tests, isolated API and security tests and the local socket suite. The audit found zero known vulnerabilities. None of the 68 tracked files matched the local database password, signing secret or provider key. Local extended QA recorded 23 deliveries in 61 seconds with maximum gap 2,726 ms and 1,050 ordered deliveries on each transport. Restart, admin, chat and settlement assertions completed with a simulated provider. Separately, real Gemini 3.1 Flash Lite accepted friendly chat, rejected abuse through the application's 422 path and selected the scorer for a four-run fixture. All eight real commentary lines passed validation in a single request with the revised timeout. The probe substituted in-memory rows and intercepted writes. Production persistence and sustained provider quota remain unverified.
+
+The protected Azure trial expires before the required coverage ends. No replacement was provisioned. Public M2 failed the prior cadence check. Full production sign-off remains blocked for the other milestones.
+
 ## Release branch retest
 
 Public acceptance remains incomplete. The existing Vercel sequence increased from 1,452 to 1,454 over a 61-second observation without traffic from this tester. Other visitors could not be excluded. HTTP returned just 1,000 of 1,050 requested records. Native sockets returned all 1,050 in sequence. Both are failures of the public release criteria for continuous simulation and complete HTTP replay.

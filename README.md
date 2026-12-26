@@ -1,5 +1,7 @@
 # Krikbuzz Live
 
+Release status on 26 December 2026 remains provisional. The public preview requires a persistent replacement for continuous simulation. See the latest acceptance record before demonstrating provider features.
+
 See [competition evidence](docs/M1-M7-COMPLIANCE.md) and [operations](docs/RUNBOOK.md). Apply both migrations with `npm run db` and regenerate Prisma with `npx prisma generate` before starting the updated server. Stop local processes using the Prisma DLL before regeneration on Windows. Run the persistent Node service for independent simulation. A frozen serverless instance cannot guarantee the timer runs continuously.
 
 ### Owner access

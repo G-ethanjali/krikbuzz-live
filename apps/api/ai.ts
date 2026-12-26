@@ -31,7 +31,7 @@ export function providerStatus() {
 export const usage = { attempts: 0, generated: 0, lastLatencyMs: 0 };
 let retryAt = 0,
   lastSuccess = false;
-async function complete(system: string, data: unknown) {
+async function complete(system: string, data: unknown, timeoutMs = 4000) {
   if (["unconfigured", "cooldown"].includes(providerStatus())) return "";
   for (let i = 0; i < 2; i++) {
     try {
@@ -39,7 +39,7 @@ async function complete(system: string, data: unknown) {
       const response = await fetch(AI_URL, {
         method: "POST",
         redirect: "error",
-        signal: AbortSignal.timeout(4000),
+        signal: AbortSignal.timeout(timeoutMs),
         headers: {
           Authorization: "Bearer " + AI_KEY,
           "Content-Type": "application/json",
@@ -213,6 +213,8 @@ export async function comment() {
   const response = await complete(
     "Write one short original cricket commentary line per delivery. Return only a JSON array of {seq,line}. Use the exact duel and result strings once each. Optional exact score. Connect them only with punctuation or these words: and, that, is, a, the, for, score, now, on, it, goes, down, as, total, stands, at. Never add facts.",
     options,
+    // Background batches take longer than interactive classifications.
+    9000,
   );
   let lines: unknown;
   try {

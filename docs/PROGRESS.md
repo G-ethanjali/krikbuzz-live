@@ -1,5 +1,7 @@
 # 26 December 2026 • competition verification
 
+Preflight from 62356b8 verified branch CI, zero npm audit findings, public WSS timing, isolated recovery and real Gemini fixture responses. The full batch required a retry at four seconds and passed in one attempt at nine seconds. Hosting coverage and provider capacity remain open. See the compliance record.
+
 Release branch from 87c8765. Pinned Gemini endpoint, added batching and remote clock checks, fixed stale Live status during offline use, verified three Edge flows, isolated database restart, extended recovery and Azure/Google dry runs. Vercel failed public cadence and HTTP history. See M1-M7-COMPLIANCE.md. Use the release branch for CI while preserving the existing production site.
 
 Started from clean d099b39. Migration 002 applied to local PostgreSQL. Extended recovery on a new schema passed owner provisioning and Edge dashboard, login audit, pause/restart, chat persistence, mock commentary, locking and settlement. Sequence 14 advanced to 38 during 61 seconds without match requests. Long HTTP replay returned 1,050 ordered fixture deliveries. Final local socket sample measured p95 32 ms, maximum 34 ms. Public samples varied from 364 to 3,557 ms maximum. No release authorized. See M1-M7-COMPLIANCE.md for current evidence and limitations.
