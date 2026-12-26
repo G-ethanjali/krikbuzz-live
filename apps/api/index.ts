@@ -2,7 +2,6 @@ import Fastify from "fastify";
 import jwt from "@fastify/jwt";
 import helmet from "@fastify/helmet";
 import limit from "@fastify/rate-limit";
-import serve from "@fastify/static";
 import { resolve } from "node:path";
 import { z } from "zod";
 import { auth, fail, fan } from "./auth";
@@ -159,7 +158,10 @@ app.post(
   },
 );
 const hosted = process.env.VERCEL === "1";
-if (!hosted) await app.register(serve, { root: resolve("apps/web/dist") });
+if (!hosted) {
+  const { default: serve } = await import("@fastify/static");
+  await app.register(serve, { root: resolve("apps/web/dist") });
+}
 await init();
 const stop = await sockets(app);
 function job(fn: () => Promise<void>, ms: number) {
