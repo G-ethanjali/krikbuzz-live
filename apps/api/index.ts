@@ -158,7 +158,8 @@ app.post(
     return { answer: await answer(state(await match()), question) };
   },
 );
-await app.register(serve, { root: resolve("apps/web/dist") });
+const hosted = process.env.VERCEL === "1";
+if (!hosted) await app.register(serve, { root: resolve("apps/web/dist") });
 await init();
 const stop = await sockets(app);
 function job(fn: () => Promise<void>, ms: number) {
@@ -175,12 +176,15 @@ function job(fn: () => Promise<void>, ms: number) {
     }
   }, ms);
 }
-const sim = job(tick, 200),
+const sim = job(tick, hosted ? 1000 : 200),
   worker = job(comment, 1000);
-await app.listen({
-  port: Number(process.env.PORT || 3000),
-  host: process.env.HOST || "127.0.0.1",
-});
+if (hosted) await app.ready();
+else
+  await app.listen({
+    port: Number(process.env.PORT || 3000),
+    host: process.env.HOST || "127.0.0.1",
+  });
+export default app.server;
 async function close() {
   clearInterval(sim);
   clearInterval(worker);
