@@ -1,5 +1,7 @@
 # 27 December 2026
 
+Validated the 60548e2 production catch-up and changed pending commentary to oldest-first after the retry simulation. See M1-M7-COMPLIANCE.md. Azure live resource access restored. The trial still ends before the required coverage date.
+
 5fc3bb9 passed CI and public API tests including prediction uniqueness. Public WSS p95 was 626 ms and maximum 633 ms with 50 clients. HTTP and WSS each replayed 1,050 in order. Sequence 1517 advanced to 1518 over 61 seconds. The owner was provisioned. Gemini returned 120 matching lines in 7.282 seconds. A separate isolated worker test stored 120 validated lines in 8.365 seconds. Quota enforcement moved to one PostgreSQL function after concurrent client transactions timed out. See RUNBOOK for limits.
 
 # 26 December 2026 • competition verification

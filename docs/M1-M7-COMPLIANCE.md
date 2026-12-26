@@ -1,5 +1,11 @@
 # Competition acceptance record · 26 December 2026
 
+## 27 December 2026 follow-up
+
+Release 60548e2 passed CI. Its production audit found 1,605 of 1,605 stored lines marked AI with matching sequence, bowler, batter and result after catch-up. That took 18 commentary requests including small partial retries. Two stubborn lines needed a narrower prompt during the manual recovery. Production WebSocket commentary lag over 27 matched recent deliveries was 6.782 to 105.612 seconds during catch-up. Historical lines took longer. The idle sequence remained at 1,601 for 61 seconds.
+
+At maximum pace, 35,266 deliveries require 294 perfect batches. Modeled 28 daily scenarios by rotating the observed full-batch yields (120, 95, 120, 114, 120, 59 and eight more 120s), placing failed lines at either end, polling every ten seconds and allowing 9.217 seconds for processing. Each scenario used 310 or 311 calls and carried 31 to 115 deliveries into the next day. Including all 90 moderation and 60 question attempts gives at most 461 calls in those scenarios. Oldest-first selection reduced the worst modeled completed-line delay from 3,899 to 590 seconds. These are estimates. Persistent outages, many partial retries or poorer validation can still exhaust the 340-call commentary allocation. A full day of continuous public operation remains unverified.
+
 ## Main release preflight
 
 On 26 December the existing Vercel preview returned 200 for the home page, health and readiness. The admin route returned 404. During 61 seconds without requests from the tester the sequence advanced from 1,469 to 1,470. HTTP returned 1,000 of 1,050 requested records. WSS replayed all 1,050 in order. Native WSS delivered 200 timed events to 50 clients with 255 replay events, estimated p95 419 ms and maximum 481 ms using the HTTP Date bounds below. This sample does not establish continuous hosting.

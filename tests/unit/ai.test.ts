@@ -1,11 +1,23 @@
 import { it, expect, vi, afterAll } from "vitest";
 import { fresh, play } from "../../packages/cricket-engine";
-vi.mock("../../apps/api/store", () => ({ db: {}, publish: vi.fn() }));
+const findMany = vi.hoisted(() => vi.fn(async () => []));
+vi.mock("../../apps/api/store", () => ({
+  db: { ball: { findMany } },
+  publish: vi.fn(),
+}));
 vi.mock("../../apps/api/quota", () => ({ reserve: vi.fn(async () => 1) }));
 vi.stubEnv("AI_KEY", "test");
 vi.stubEnv("AI_MODEL", "gemini-test");
 vi.stubEnv("AI_URL", "https://example.invalid");
-const { moderate, answer } = await import("../../apps/api/ai");
+const { moderate, answer, comment } = await import("../../apps/api/ai");
+it("includes old factual retries before newer pending deliveries", async () => {
+  await comment();
+  expect(findMany).toHaveBeenCalledWith({
+    where: { matchId: "demo", ai: false },
+    orderBy: { seq: "asc" },
+    take: 120,
+  });
+});
 afterAll(() => vi.unstubAllGlobals());
 function reply(content: string) {
   vi.stubGlobal("fetch", async () =>

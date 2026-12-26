@@ -187,12 +187,11 @@ export async function comment() {
       matchId: "demo",
       ...(enabled ? { ai: false } : { commentary: null }),
     },
-    orderBy: { seq: "desc" },
+    // A rejected line must not be displaced by newly arriving deliveries.
+    orderBy: { seq: "asc" },
     take: 120,
   });
   if (!rows.length) return;
-  // Catch up recent deliveries first after downtime. Older rows remain eligible.
-  rows.reverse();
   if (
     enabled &&
     !mock &&
