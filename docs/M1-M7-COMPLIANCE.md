@@ -1,5 +1,15 @@
 # Competition acceptance record · 26 December 2026
 
+## Release branch retest
+
+Public acceptance remains incomplete. The existing Vercel sequence increased from 1,452 to 1,454 over a 61-second observation without traffic from this tester. Other visitors could not be excluded. HTTP returned just 1,000 of 1,050 requested records. Native sockets returned all 1,050 in sequence. Both are failures of the public release criteria for continuous simulation and complete HTTP replay.
+
+Two uncalibrated socket runs returned invalid p95 values of −103 and −306 ms, with maxima clamped to zero by the old test. These are excluded. The revised test uses monotonic client time and samples the HTTP Date header before and after the test. Its estimates assume synchronized edge and database clocks. The two public repeats each delivered 200 timed and 255 replay events across 50 clients, including five reconnects. Estimated p95/max were 432/450 ms in 21.478 s and 616/620 ms in 18.770 s. The historical 3,557 ms outlier has no proven root cause. Neither a cold start nor clock skew can be excluded.
+
+Local repeat passed with p95 84 ms, maximum 91 ms. Recovery produced 23 deliveries in 61 seconds, maximum gap 2,801 ms, and 1,050 ordered events on both transports. A separate offline PostgreSQL 16 container retained a match and linked delivery after database restart. All three Edge flows passed, including keyboard entry, empty feed, offline state, reconnect, loading and retry. Widths included 320, 360, 375, 390, 768, 1024, 1440 and 1920. Full accessibility conformance is unverified.
+
+Azure and Google plans were exercised without activation. No authenticated trial balance, expiry or project quota was available. Local and Vercel production settings lacked AI_KEY. The server is restricted to Gemini with a local mock exception for QA. M5 and M6 remain blocked. See RUNBOOK for demand estimates. Historical results below predate the release branch.
+
 The criteria below summarize the supplied competition directive. The public tests target the existing deployment. Changes in 475be21 and 1752527 are local. A PASS is scoped to the checks named in its column.
 
 | Requirement and files | Local result and acceptance checks | Public result |

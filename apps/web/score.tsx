@@ -46,7 +46,9 @@ export function Score({
   return (
     <section className="score">
       <div className="row">
-        <small className={status === "Live" ? "good" : ""}>● {status}</small>
+        <small role="status" className={status === "Live" ? "good" : ""}>
+          ● {status}
+        </small>
         <small>T20 · Simulated · Match {s.cycle}</small>
       </div>
       <div className="teams">

@@ -19,6 +19,8 @@ Show the Network panel, disconnect and reconnect. A subscriber registers a curso
 
 ## Grounding
 
+Compare a ball's sequence with its stored result, batter and bowler. Gemini receives batches of up to eight records after commit. Reject an unknown or repeated sequence, altered matchup or invented numbers. Check the Facts label during provider failure. Demonstrate live AI only after a verified Gemini run.
+
 Ask for the top scorer and compare the result with the scorecard. The provider can select only a supported tool. Code calculates the actual answer from the PostgreSQL scorecard and rejects invented outputs. Demonstrate an unsupported prompt. AI commentary is checked against permitted phrases for the delivery. The factual fallback and mock test results must be identified honestly.
 
 ## Scaling

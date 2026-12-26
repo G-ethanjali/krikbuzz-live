@@ -6,9 +6,22 @@ import {
   type State,
 } from "../../packages/cricket-engine";
 import { fail } from "./auth";
-const { AI_KEY, AI_URL, AI_MODEL } = process.env;
+const { AI_KEY, AI_MODEL } = process.env;
+// Only the disposable local test harness may use a substitute endpoint.
+const mock =
+  AI_KEY === "mock" &&
+  AI_MODEL === "test" &&
+  process.env.NODE_ENV !== "production";
+const AI_URL = mock
+  ? "http://127.0.0.1:3079"
+  : "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
 export function providerStatus() {
-  if (!AI_KEY || !AI_URL || !AI_MODEL) return "unconfigured";
+  if (
+    !AI_KEY ||
+    !AI_MODEL ||
+    (!mock && !/^gemini-[a-z0-9.-]+$/i.test(AI_MODEL))
+  )
+    return "unconfigured";
   return Date.now() < retryAt
     ? "cooldown"
     : lastSuccess
@@ -19,12 +32,13 @@ export const usage = { attempts: 0, generated: 0, lastLatencyMs: 0 };
 let retryAt = 0,
   lastSuccess = false;
 async function complete(system: string, data: unknown) {
-  if (!AI_KEY || !AI_URL || !AI_MODEL || Date.now() < retryAt) return "";
+  if (["unconfigured", "cooldown"].includes(providerStatus())) return "";
   for (let i = 0; i < 2; i++) {
     try {
       usage.attempts++;
       const response = await fetch(AI_URL, {
         method: "POST",
+        redirect: "error",
         signal: AbortSignal.timeout(4000),
         headers: {
           Authorization: "Bearer " + AI_KEY,
@@ -149,13 +163,24 @@ export async function answer(s: State, q: string) {
                   ? tools.situation
                   : no;
 }
+let nextRetry = 0;
 export async function comment() {
   const rows = await db.ball.findMany({
     where: { commentary: null },
     orderBy: { seq: "asc" },
     take: 8,
   });
-  if (!rows.length && ["connected", "unverified"].includes(providerStatus())) {
+  const enabled = ["connected", "unverified"].includes(providerStatus());
+  if (
+    enabled &&
+    !mock &&
+    rows.length &&
+    rows.length < 8 &&
+    Date.now() - Number(rows[0].at) < 21000
+  )
+    return;
+  if (!rows.length && enabled && Date.now() >= nextRetry) {
+    nextRetry = Date.now() + 30000;
     rows.push(
       ...(await db.ball.findMany({
         where: { ai: false, at: { gte: new Date(Date.now() - 120000) } },
@@ -214,7 +239,7 @@ export async function comment() {
           /\b(and|that|is|a|the|for|score|now|on|it|goes|down|as|total|stands|at)\b/gi,
           "",
         )
-        .replace(/[ .,!:;?-]/g, "");
+        .replace(/[ .,!:;—-]/g, "");
     if (!ai && row.commentary !== null) continue;
     const commentary = ai ? line : fact.duel + " — " + fact.result + ".";
     const { count } = await db.ball.updateMany({

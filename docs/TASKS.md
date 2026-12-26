@@ -1,5 +1,8 @@
 # Priorities
 
+- [x] Dry-run Azure and Google plans, verify database restart, test 375/1920 px and offline recovery.
+- [ ] Verify account credit and trial protection, select one approved host, then repeat public acceptance. Current Vercel failed 61-second cadence and HTTP history.
+
 - [x] Stream HTTP history, run simulation independently on persistent Node, verify 61 seconds and 1,050-record history.
 - [x] Add owner dashboard, successful login events, simulator audit, protected lists and role checks.
 - [ ] P0 Repeat public socket timing and no-traffic verification on approved persistent infrastructure. Public baseline exceeded one second in one run.

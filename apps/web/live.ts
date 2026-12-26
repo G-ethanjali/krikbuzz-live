@@ -64,6 +64,7 @@ export function useLive() {
       attempt = 0,
       cursor = cache.getQueryData<Snapshot>(["match"])!.seq;
     function start() {
+      if (stopped || !navigator.onLine) return;
       ws = new WebSocket(
         location.origin.replace(/^http/, "ws") +
           "/ws?matchId=demo&since=" +
@@ -105,11 +106,25 @@ export function useLive() {
         );
       };
     }
+    function disconnect() {
+      connect(false);
+      clearTimeout(timer);
+      ws?.close();
+    }
+    function resume() {
+      clearTimeout(timer);
+      if (!ws || ws.readyState === WebSocket.CLOSED) start();
+      else if (ws.readyState === WebSocket.CLOSING)
+        timer = window.setTimeout(resume, 250);
+    }
+    window.addEventListener("offline", disconnect);
+    window.addEventListener("online", resume);
     start();
     return () => {
       stopped = true;
-      clearTimeout(timer);
-      ws.close();
+      window.removeEventListener("offline", disconnect);
+      window.removeEventListener("online", resume);
+      disconnect();
     };
   }, [ready, cache]);
   return {

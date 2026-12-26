@@ -26,7 +26,7 @@ test("responsive centre, signup, question, prediction and sign out", async ({
     await page.evaluate(() => Reflect.get(window, "perf")),
   );
   await page.getByText("Enter Match Centre").click();
-  for (const width of [320, 360, 390, 768, 1024, 1440]) {
+  for (const width of [320, 360, 375, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(page.locator(".recent .chip").first()).toBeVisible();
     await page.screenshot({ path: "test-results/" + width + ".png" });
@@ -72,4 +72,52 @@ test("responsive centre, signup, question, prediction and sign out", async ({
   await button("Sign out").click();
   await expect(button("Sign in")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("keyboard, empty feed, offline and reconnect", async ({
+  page,
+  context,
+}) => {
+  await page.route("**/api/matches/demo/balls?*", (route) =>
+    route.fulfill({ json: { balls: [] } }),
+  );
+  await page.goto("/");
+  const enter = page.getByRole("button", { name: /Enter Match Centre/ });
+  await enter.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".good")).toHaveText(/Live/);
+  await expect(page.locator(".timeline article")).toHaveCount(0);
+  await expect(page.getByText("No matching deliveries yet.")).toBeVisible();
+  await page.unroute("**/api/matches/demo/balls?*");
+  await context.setOffline(true);
+  try {
+    await expect(
+      page
+        .locator("small")
+        .filter({ hasText: /Offline/ })
+        .first(),
+    ).toBeVisible({ timeout: 20000 });
+  } finally {
+    await context.setOffline(false);
+  }
+  await expect(page.locator(".good")).toHaveText(/Live/, { timeout: 20000 });
+  await expect(page.locator(".timeline article").first()).toBeVisible({
+    timeout: 12000,
+  });
+});
+
+test("loading, server failure and retry", async ({ page }) => {
+  await page.route("**/api/matches", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await route.fulfill({ status: 503, json: { message: "Unavailable" } });
+  });
+  await page.goto("/");
+  await expect(page.getByText(/Loading match/)).toBeVisible();
+  const retry = page.getByRole("button", { name: /Retry/ });
+  await expect(retry).toBeVisible({ timeout: 10000 });
+  await page.unroute("**/api/matches");
+  await retry.click();
+  await expect(
+    page.getByRole("button", { name: /Enter Match Centre/ }),
+  ).toBeVisible();
 });

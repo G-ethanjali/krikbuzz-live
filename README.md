@@ -27,7 +27,7 @@ Open [the match centre](http://localhost:3000). Fastify serves the UI, API and W
 
 ## AI and public availability
 
-Without AI_KEY, commentary uses labeled facts and supported match questions use deterministic calculations. Chat posting stays paused when moderation is unavailable. Configure AI_KEY, AI_MODEL and AI_URL in .env and restart to enable provider calls. Live provider verification is pending.
+Without AI_KEY, commentary uses labeled facts and supported match questions use deterministic calculations. Chat posting stays paused when moderation is unavailable. Set AI_KEY and an approved Gemini AI_MODEL in the ignored .env and restart. The API pins the Gemini endpoint and ignores legacy AI_URL values. Live provider verification is pending.
 
 Public deployment is pending. Production requires an approved always-on host, DNS, TLS, persistent storage and monitoring. See the [deployment guide](docs/RUNBOOK.md#production).
 
