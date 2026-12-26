@@ -9,6 +9,7 @@
   },
   "rewrites": [
     { "source": "/ws", "destination": "/api/server" },
+    { "source": "/api/matches/demo/balls", "destination": "/api/server" },
     { "source": "/api/:path*", "destination": "/api/server" }
   ]
 }
