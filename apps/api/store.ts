@@ -33,6 +33,11 @@ export function locked<T>(
   ) => Promise<T>,
 ) {
   return db.$transaction(async (tx) => {
+    // A suspended function cannot run Prisma's client-side rollback timer.
+    if (process.env.VERCEL === "1") {
+      await tx.$executeRaw`SET LOCAL idle_in_transaction_session_timeout = '8s'`;
+      await tx.$executeRaw`SET LOCAL lock_timeout = '3s'`;
+    }
     await tx.$queryRaw`SELECT id FROM "Match" WHERE id=${id} FOR UPDATE`;
     return fn(tx, await tx.match.findUniqueOrThrow({ where: { id } }));
   });
