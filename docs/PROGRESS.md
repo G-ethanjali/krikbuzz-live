@@ -4,6 +4,8 @@ Started from clean d099b39. Migration 002 applied to local PostgreSQL. Extended 
 
 ## Historical checkpoint
 
+Final retest on 26 December verified two-viewer chat broadcast, mock moderation, 1,050 ordered deliveries on each transport and a second client-free interval with 24 deliveries and a maximum gap of 2,674 ms. Extended recovery enabled in .github/test-api.sh. Release pending.
+
 As of 24 December 2026 the workspace on main has uncommitted local implementation changes. History and license preserved. No push, purchase or public deployment. See docs/SPEC.md, TASKS.md and RUNBOOK.md.
 
 ## Checkpoints

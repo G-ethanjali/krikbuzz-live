@@ -1,5 +1,10 @@
 # Priorities
 
+- [x] Stream HTTP history, run simulation independently on persistent Node, verify 61 seconds and 1,050-record history.
+- [x] Add owner dashboard, successful login events, simulator audit, protected lists and role checks.
+- [ ] P0 Repeat public socket timing and no-traffic verification on approved persistent infrastructure. Public baseline exceeded one second in one run.
+- [ ] P0 Run the updated CI workflow on an authorized branch and verify the production migration before release.
+
 - [x] Build, migration, health, account and role checks
 - [x] Simulator, persistent state, replay, 50-client loopback
 - [x] Prediction concurrency, settlement, chat rejection, mock AI and recovery tests

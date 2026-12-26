@@ -56,5 +56,5 @@ node tests/integration/api.mjs
 node tests/integration/security.mjs
 node tests/load/socket.mjs
 npm run e2e
-node tests/integration/recovery.mjs
+EXTENDED_QA=1 node tests/integration/recovery.mjs
 kill -0 "$pid"

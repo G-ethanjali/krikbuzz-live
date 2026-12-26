@@ -1,5 +1,6 @@
 // Use an isolated schema and Redis namespace for controlled restart tests.
 import "dotenv/config";
+import WebSocket from "ws";
 import { PrismaClient } from "@prisma/client";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -140,7 +141,21 @@ try {
     }
   }
   const seq = (await api("matches"))[0].seq;
-  await api("/chat", { text: "<b>literal</b>" });
+  const viewers = Array.from(
+    { length: 2 },
+    () => new WebSocket("ws://127.0.0.1:3078/ws?matchId=demo&since=" + seq),
+  );
+  try {
+    await Promise.all(viewers.map((ws) => once(ws, "open")));
+    const messages = viewers.map((ws) =>
+      once(ws, "message", { signal: AbortSignal.timeout(5000) }),
+    );
+    await api("/chat", { text: "<b>literal</b>" });
+    for (const [raw] of await Promise.all(messages))
+      assert.equal(JSON.parse(raw).message.text, "<b>literal</b>");
+  } finally {
+    viewers.forEach((ws) => ws.terminate());
+  }
   await stop();
   await start();
   assert.equal((await api("matches"))[0].seq, seq);
@@ -198,6 +213,20 @@ try {
       assert.equal(balls.length, 1050);
       balls.forEach((b, i) => assert.equal(b.seq, last + i + 1));
       console.log("1050 HTTP deliveries ordered");
+      const ws = new WebSocket(
+        "ws://127.0.0.1:3078/ws?matchId=demo&since=" + last,
+      );
+      let cursor = last;
+      try {
+        ws.on("message", (raw) => {
+          const ball = JSON.parse(raw);
+          if (ball.type === "ball") assert.equal(ball.seq, ++cursor);
+        });
+        await until(() => cursor === last + 1050);
+        console.log("1050 socket deliveries ordered");
+      } finally {
+        ws.terminate();
+      }
     } finally {
       await db.$disconnect();
     }
