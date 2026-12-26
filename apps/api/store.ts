@@ -49,9 +49,16 @@ export async function init() {
     update: {},
   });
 }
+let nextDue = 0;
 export async function tick() {
-  const current = await match();
-  if (!current.running || +current.due > Date.now()) return;
+  // The persisted deadline still gates every delivery under the row lock.
+  if (Date.now() < nextDue) return;
+  const current = await db.match.findUniqueOrThrow({
+    where: { id },
+    select: { running: true, due: true },
+  });
+  nextDue = +current.due;
+  if (!current.running || nextDue > Date.now()) return;
   const ball = await locked(async (tx, m) => {
     if (!m.running || +m.due > Date.now()) return;
     const s = state(m),
@@ -59,6 +66,7 @@ export async function tick() {
       b = play(s, seq);
     await tx.ball.create({
       data: { matchId: id, seq, cycle: s.cycle, data: b },
+      select: { seq: true },
     });
     if (b.closed) {
       const where = {
@@ -74,10 +82,12 @@ export async function tick() {
           data: { points: points(b.total, bucket), total: b.total },
         });
     }
-    await tx.match.update({
+    const updated = await tx.match.update({
       where: { id },
       data: { seq, state: s, due: new Date(Date.now() + 2450) },
+      select: { due: true },
     });
+    nextDue = +updated.due;
     return b;
   });
   if (ball) {

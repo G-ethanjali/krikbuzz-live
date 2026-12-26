@@ -2,7 +2,12 @@ import { it, expect, vi, afterAll } from "vitest";
 import { fresh, play } from "../../packages/cricket-engine";
 const findMany = vi.hoisted(() => vi.fn(async () => []));
 vi.mock("../../apps/api/store", () => ({
-  db: { ball: { findMany } },
+  db: {
+    ball: {
+      findMany,
+      aggregate: async () => ({ _min: { at: new Date() }, _count: 120 }),
+    },
+  },
   publish: vi.fn(),
 }));
 vi.mock("../../apps/api/quota", () => ({ reserve: vi.fn(async () => 1) }));

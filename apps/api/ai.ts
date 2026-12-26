@@ -181,7 +181,20 @@ export async function comment() {
   if (Date.now() < pollAfter) return;
   const enabled = providerStatus() !== "unconfigured";
   if (providerStatus() === "cooldown") return;
-  if (enabled && !mock) pollAfter = Date.now() + 10000;
+  if (enabled && !mock) {
+    pollAfter = Date.now() + 10000;
+    // Check readiness before transferring up to 120 deliveries from PostgreSQL.
+    const pending = await db.ball.aggregate({
+      where: { matchId: "demo", ai: false },
+      _min: { at: true },
+      _count: true,
+    });
+    if (
+      !pending._min.at ||
+      (pending._count < 120 && Date.now() - +pending._min.at < 360000)
+    )
+      return;
+  }
   const rows = await db.ball.findMany({
     where: {
       matchId: "demo",
