@@ -59,6 +59,7 @@ async function complete(system: string, data: unknown, kind: Purpose) {
             { role: "system", content: system },
             { role: "user", content: JSON.stringify(data) },
           ],
+          ...(batch ? { temperature: 0.2 } : {}),
           max_tokens: batch ? 9000 : 64,
         }),
       });
@@ -232,7 +233,7 @@ export async function comment() {
     };
   });
   const response = await complete(
-    "Write one concise cricket commentary line per supplied delivery. Return raw JSON array only, each entry {seq,line}. Copy each exact duel and result once. Use varied punctuation and only these optional connecting words: and that is a the for now on it goes down as at with comes brings delivers gets away from. Do not add scores, facts, opinions or other words. Never use markdown.",
+    'Write one concise cricket commentary line per supplied delivery. Return only a raw JSON array of {seq,line} objects. Preserve the input seq numbers exactly, including any gaps. Every line MUST begin by copying the ENTIRE duel field verbatim (both names and the word to). Never shorten or omit names. Then include the complete result field verbatim exactly once. Vary punctuation and phrasing using only optional words: and that is a the for now on it goes down as at with comes brings delivers gets away from. No other words, scores, opinions, markdown or invented facts. Example for duel "A Bose to R Das" and result "4 runs": {"seq":123,"line":"A Bose to R Das, and that is 4 runs!"}. Return one object per input even when the facts repeat.',
     options,
     "commentary",
   );

@@ -56,3 +56,9 @@ Build, TypeScript, lint and six unit tests passed. npm audit reported zero known
 [Website](https://krikbuzz-live-chi-ecru.vercel.app/) · [Public API health](https://krikbuzz-live-chi-ecru.vercel.app/api/health) returned OK · native endpoint `wss://krikbuzz-live-chi-ecru.vercel.app/ws?matchId=demo&since=0`. The new [local dashboard](http://localhost:3000/admin) requires restarting with the updated build and an owner provisioned per README. Public /admin is pending release.
 
 Use the persistent Docker Compose and Caddy deployment in RUNBOOK after approval. Verify backups, migrations, HTTPS, WSS, provider costs, public independence, full cycle rollover and monitoring through 31 January 2027 before submission. No push, deployment, purchase or availability commitment has been made.
+
+## Azure worker acceptance, 27 December
+
+The private Docker worker and Vercel used commit 2b8c096 and the same database. An idle observation saw 23 deliveries from 1,622 to 1,645 over 61.7 seconds with 2.601 to 2.838 seconds between deliveries. The worker recovered after a container restart. Public history verified runs, wickets and legal-ball progression for 263 consecutive deliveries across two innings boundaries and a new cycle. Azure trial coverage ends January 25. Separate database and Redis plan limits also require verification.
+
+The first background batch validated 120 lines. PostgreSQL showed them within 5.198 seconds of reservation, with oldest and newest delivery delays of 333.780 and 9.266 seconds. Later batches dropped lines that omitted names. A revised prompt retained both participants and passed two separate 120-line Gemini probes, one with gaps. A full 24-hour quota run is still outstanding.
