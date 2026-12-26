@@ -18,6 +18,7 @@ import "./style.css";
 import { useLive, type Session } from "./live";
 import { Score, Feed, Stats } from "./score";
 import { Account, Predict, Talk } from "./fans";
+import { Dashboard } from "./dashboard";
 const cache = new QueryClient({
   defaultOptions: { queries: { gcTime: 30000 } },
 });
@@ -35,6 +36,7 @@ function App() {
     set(s);
     toggle(false);
     cache.removeQueries({ queryKey: ["predictions"] });
+    cache.removeQueries({ queryKey: ["admin"] });
   }
   useEffect(() => {
     document.documentElement.classList.toggle("light", light);
@@ -73,7 +75,15 @@ function App() {
           running={!!data?.running}
         />
       </header>
-      {!data ? (
+      {location.pathname === "/admin" ? (
+        user?.admin ? (
+          <Dashboard />
+        ) : (
+          <main>
+            <button onClick={() => toggle(true)}>Administrator sign in</button>
+          </main>
+        )
+      ) : !data ? (
         <main>
           {error ? (
             <button onClick={() => refetch()}>Unable to connect · Retry</button>

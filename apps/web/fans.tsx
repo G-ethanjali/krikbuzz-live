@@ -90,11 +90,18 @@ export function Account({
               {session.user.admin && (
                 <button
                   disabled={control.isPending}
-                  onClick={() => control.mutate()}
+                  onClick={() => {
+                    if (
+                      !running ||
+                      confirm("Pause the live simulator for everyone?")
+                    )
+                      control.mutate();
+                  }}
                 >
                   {running ? "Pause" : "Resume"} simulator
                 </button>
               )}
+              {session.user.admin && <a href="/admin">Dashboard</a>}
               <button onClick={() => set(null)}>Sign out</button>
               {control.error?.message}
             </>
@@ -273,6 +280,11 @@ export function Talk({ ai, user, login }: Props & { ai: boolean }) {
     queryFn: () => api<Message[]>("chat"),
     refetchInterval: 15000,
   });
+  const provider = useQuery({
+    queryKey: ["provider"],
+    queryFn: () => api<{ status: string }>("/api/ai/status"),
+    refetchInterval: 30000,
+  });
   const send = useMutation({
     mutationFn: () =>
       ai
@@ -299,6 +311,17 @@ export function Talk({ ai, user, login }: Props & { ai: boolean }) {
           </>
         )}
       </h2>
+      <small role="status">
+        {provider.data?.status === "connected"
+          ? ai
+            ? "AI assisted · Verified match statistics"
+            : "Moderation connected"
+          : provider.data?.status === "unverified"
+            ? "AI connection unverified"
+            : ai
+              ? "AI unavailable · Match statistics only"
+              : "Chat paused · Moderation unavailable"}
+      </small>
       {ai && (
         <select
           aria-label="Suggested questions"

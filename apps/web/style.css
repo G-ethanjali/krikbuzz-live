@@ -485,3 +485,38 @@ th:first-child {
     width: 100%;
   }
 }
+/* Operations */
+.dashboard {
+  display: block;
+  max-width: 1180px;
+  margin: auto;
+  padding: 16px;
+}
+.dashboard h1 {
+  font-size: clamp(2rem, 5vw, 4rem);
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+.metrics strong {
+  display: block;
+  font-size: 1.3rem;
+  overflow-wrap: anywhere;
+}
+.dashboard :is(td, th, select, button, input) {
+  padding: 12px;
+  text-align: left;
+}
+.dashboard select {
+  background: inherit;
+  color: inherit;
+  border: 1px solid;
+  border-radius: 10px;
+}
+.dashboard option {
+  background: white;
+  color: black;
+}

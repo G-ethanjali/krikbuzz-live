@@ -158,7 +158,8 @@ export function Feed({ balls }: { balls: Delivery[] }) {
           <article key={b.seq}>
             {b.closed && (
               <strong>
-                End of {b.innings}.{b.over} · {b.total} runs · {b.score}
+                Innings {b.innings} · Over {b.over} ended · {b.total} runs ·{" "}
+                {b.score}
               </strong>
             )}
             <div className="delivery">
