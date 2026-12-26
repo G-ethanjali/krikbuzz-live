@@ -127,12 +127,11 @@ app.post(base + "predictions", async (req) => {
       next = upcoming(s);
     if (next?.over !== p.over || next.innings !== p.innings)
       fail(409, "Over locked or unavailable");
-    return tx.pick
-      .create({ data: { ...p, userId: user.id, cycle: s.cycle, matchId: id } })
-      .catch((e) => {
-        if (e.code === "P2002") fail(409, "Already predicted");
-        throw e;
-      });
+    const [pick] = await tx.pick.createManyAndReturn({
+      data: [{ ...p, userId: user.id, cycle: s.cycle, matchId: id }],
+      skipDuplicates: true,
+    });
+    return pick ?? fail(409, "Already predicted");
   });
 });
 app.get(base + "predictions", async (req) =>
