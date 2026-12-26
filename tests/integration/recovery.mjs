@@ -176,6 +176,19 @@ try {
         await db.adminAudit.count({ where: { adminId: users.rows[0].id } }),
         2,
       );
+      // The mock provider never charges this isolated schema's quota.
+      const reserve = async (kind) => {
+        const [row] =
+          await db.$queryRaw`SELECT reserve_gemini(${kind}, 90, false) AS id`;
+        return row.id;
+      };
+      assert.ok(await reserve("commentary"));
+      assert.equal(await reserve("commentary"), null);
+      const burst = await Promise.all(
+        Array.from({ length: 16 }, () => reserve("chat")),
+      );
+      assert.equal(burst.filter(Boolean).length, 13);
+      assert.equal(await reserve("question"), null);
       const before = (
         await db.match.findUniqueOrThrow({ where: { id: "demo" } })
       ).seq;

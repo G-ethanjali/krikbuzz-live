@@ -76,7 +76,7 @@ export function dashboard(app: FastifyInstance) {
           redis: cache,
           ai: providerStatus(),
           ...usage,
-          queued: await db.ball.count({ where: { commentary: null } }),
+          queued: await db.ball.count({ where: { ai: false } }),
           connections: connected(),
         };
       });

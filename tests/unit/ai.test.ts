@@ -1,6 +1,7 @@
 import { it, expect, vi, afterAll } from "vitest";
 import { fresh, play } from "../../packages/cricket-engine";
 vi.mock("../../apps/api/store", () => ({ db: {}, publish: vi.fn() }));
+vi.mock("../../apps/api/quota", () => ({ reserve: vi.fn(async () => 1) }));
 vi.stubEnv("AI_KEY", "test");
 vi.stubEnv("AI_MODEL", "gemini-test");
 vi.stubEnv("AI_URL", "https://example.invalid");

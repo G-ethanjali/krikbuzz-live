@@ -41,6 +41,7 @@ model Ball {
  @@id([matchId,seq])
  @@index([matchId,cycle,seq])
  @@index([commentary,seq])
+ @@index([ai,seq])
 }
 model Pick {
  userId String
@@ -83,4 +84,12 @@ model AdminAudit {
  target String
  outcome String
  @@index([adminId,at])
+}
+
+model AiAttempt {
+ id Int @id @default(autoincrement())
+ kind String
+ at DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+ retryAt DateTime? @db.Timestamptz(6)
+ @@index([at])
 }

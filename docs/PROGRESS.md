@@ -1,3 +1,7 @@
+# 27 December 2026
+
+5fc3bb9 passed CI and public API tests including prediction uniqueness. Public WSS p95 was 626 ms and maximum 633 ms with 50 clients. HTTP and WSS each replayed 1,050 in order. Sequence 1517 advanced to 1518 over 61 seconds. The owner was provisioned. Gemini returned 120 matching lines in 7.282 seconds. A separate isolated worker test stored 120 validated lines in 8.365 seconds. Quota enforcement moved to one PostgreSQL function after concurrent client transactions timed out. See RUNBOOK for limits.
+
 # 26 December 2026 • competition verification
 
 Preflight from 62356b8 verified branch CI, zero npm audit findings, public WSS timing, isolated recovery and real Gemini fixture responses. The full batch required a retry at four seconds and passed in one attempt at nine seconds. Hosting coverage and provider capacity remain open. See the compliance record.
