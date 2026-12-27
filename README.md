@@ -1,23 +1,198 @@
+<div align="center">
+
 # Krikbuzz Live
 
-[Open Krikbuzz Live](https://krikbuzz-live-chi-ecru.vercel.app/) · [System architecture](ARCHITECTURE.md)
+**Every ball. Every moment.**
 
-**Every Ball. Every Moment.** Follow a simulated T20 match with a live scorecard, ball-by-ball commentary, native WebSocket replay and runs per over. Anyone can watch. Signed-in fans can predict over totals, track leaderboard points, ask match questions and participate in moderated chat.
+Follow a simulated T20 chase ball by ball, compare innings and predict the next over.
 
-## Demo access
+[**Open live application**](https://krikbuzz-live-chi-ecru.vercel.app/) · [Architecture](ARCHITECTURE.md) · [API specification](docs/openapi.json)
 
-1. Open the public site to watch the match and explore analytics without signing in.
-2. For fan features, select **Sign in** → **New fan? Sign up**. Use a public display name (2–50 characters), an unused email address you control and a unique password (8–128 characters). Confirm the password and select **Create account**.
-3. Returning fans can use **Sign in** with their own email and password. Open predictions before the next eligible over starts, or ask a question about the current score.
-4. This is the live database. Registrations persist, and other viewers can see chat messages and leaderboard names. Keep personal details out of public fields. Open the profile and select **Sign out** when finished.
+React & TypeScript · Fastify · PostgreSQL · Redis · WebSockets · Gemini
 
-There is no shared demo password. Owner access is restricted to authorized operators.
+</div>
 
-## M1–M7 feature status
+---
 
-The local interface labels the T20 simulation and distinguishes pending commentary, factual ball updates and AI commentary. Open **My Predictions & Scoring Rules** under Predict for submitted picks and points. The latest local checks are in [PROGRESS.md](docs/PROGRESS.md). They do not establish a new production release.
+## Overview
 
-Evidence reviewed on 27 December 2026. The [acceptance record](docs/M1-M7-COMPLIANCE.md) contains multiple release snapshots. The later Azure worker results supersede the earlier idle-simulation failure. These statuses describe the scope of recorded tests.
+Jaipur Falcons and Kochi Tides play a repeating T20 simulation under match ID `demo`. Anyone can follow the score, commentary and charts. Sign in to predict over totals, join moderated chat or ask questions about the match.
+
+## Experience
+
+| Match centre | Fan zone |
+| --- | --- |
+| Live scoreboard and ball-by-ball commentary | Next-over predictions |
+| Detailed batting and bowling scorecards | Automatically scored leaderboard |
+| Worm chart, Manhattan chart and run-rate progression | Real-time fan chat with AI moderation |
+| Chase meter and clearly labelled win estimates | Ask the Match: grounded cricket Q&A |
+| Player and match search, navigation and alerts | Fan accounts and protected administration |
+
+## Screenshots
+
+These captures show different moments in the same simulated chase.
+
+### Dashboard
+
+![Kochi Tides at 47/3 chasing Jaipur Falcons’ 177/8, with a batting panel and worm chart](docs/screenshots/dashboard.png)
+
+*Follow the chase alongside recent deliveries and commentary.*
+
+### Match Centre
+
+![Kochi at 47/4 with three run ranges in the Predict the Over panel](docs/screenshots/match-centre.png)
+
+*Review the latest wicket and choose a scoring range before the next over begins.*
+
+### Analytics
+
+![Worm and Manhattan charts beside the chase meter and run-rate graph](docs/screenshots/analytics.png)
+
+*Compare the two innings and see how the required scoring pace changes.*
+
+### Fan Chat
+
+![Message history and sign-in prompt beside the current batters and chase meter](docs/screenshots/fan-chat.png)
+
+*Read the conversation while following the match. Sign in to post a message.*
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Fan["Fan browser"] <-->|HTTPS / WebSocket| API["Web app + API / Vercel"]
+    Worker["Independent simulator / Azure"] --> DB[("PostgreSQL")]
+    Worker --> Redis[("Redis")]
+    API <--> DB
+    API <--> Redis
+    API --> AI["Gemini API"]
+    Worker -. "Asynchronous AI processing" .-> AI
+```
+
+PostgreSQL is the source of truth for match state and delivery history. Redis distributes updates and supports rate limiting. The simulator produces sequenced deliveries independently of website traffic. The API reads persisted match state, and real-time events are distributed to connected clients. A reconnecting fan supplies the last received sequence number; the server replays missed deliveries in order before continuing with live events.
+
+AI is deliberately separated from the scoring path: a deterministic delivery update is available even when AI commentary is still pending. Chat moderation and match questions use the provider only within configured safeguards.
+
+For the full data model, replay design, service boundaries and scaling trade-offs, see **[ARCHITECTURE.md](ARCHITECTURE.md)**.
+
+## Technology stack
+
+| Layer | Technology |
+| --- | --- |
+| User interface | React, TypeScript, Vite, Tailwind CSS |
+| Server | Node.js, Fastify, native WebSockets via `ws` |
+| Persistent storage | PostgreSQL, Prisma |
+| Event distribution | Redis |
+| AI | Google Gemini |
+| Hosting | Vercel, Azure, managed PostgreSQL and Redis |
+| Tooling and testing | Docker Compose, GitHub Actions, Vitest, Playwright |
+
+## Run locally
+
+### Prerequisites
+
+- Node.js 22 and npm
+- Git
+- Docker Desktop or Docker Engine with Compose
+- A Gemini API key for genuine AI features (optional for basic local score viewing)
+
+Clone the repository and install dependencies:
+
+```bash
+git clone https://github.com/G-ethanjali/krikbuzz-live.git
+cd krikbuzz-live
+npm ci
+```
+
+Create the local environment file from the template if it does not already exist:
+
+```powershell
+# Windows PowerShell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+```bash
+# Bash / macOS / Linux
+[ -f .env ] || cp .env.example .env
+```
+
+### Environment configuration
+
+Use [`.env.example`](.env.example) as the authoritative list of supported settings.
+
+| Setting | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `REDIS_URL` | Redis connection string |
+| `JWT_SECRET` | Independent, strong signing secret of at least 32 characters |
+| `AI_KEY` | Private Gemini credential |
+| `AI_MODEL` | Supported Gemini model selected by the existing configuration |
+
+Replace `DB_PASSWORD` and the password in `DATABASE_URL` with the same random hexadecimal value. Generate a separate `JWT_SECRET`. Run this command twice to obtain independent values.
+
+```bash
+node -p "require('node:crypto').randomBytes(32).toString('hex')"
+```
+
+Keep `.env` private. Leave `ORIGIN` at `http://localhost:3000` for local WebSocket connections. Without Gemini credentials, scoring continues, supported questions use deterministic calculations and chat posting pauses when moderation is unavailable.
+
+Start the data services and application:
+
+```bash
+docker compose up -d
+# Wait for PostgreSQL to accept connections before migrating.
+docker compose exec db pg_isready -U postgres -d krik
+npx prisma generate
+npm run db
+npm run build
+npm start
+```
+
+Open **[http://localhost:3000](http://localhost:3000)**. See [the runbook](docs/RUNBOOK.md) for database migrations, owner provisioning, production configuration and recovery instructions.
+
+### Test logins
+
+| Access level | How to try it |
+| --- | --- |
+| Guest | Open the live link and browse the match, scorecard and analytics without signing in. |
+| Fan | Select **Sign in** → **New fan? Sign up**. Enter a display name (2–50 characters), an unused email address and a unique password (8–128 characters). |
+| Admin | Use a privately provisioned owner account at `/admin`. Follow the runbook to provision an authorized administrator locally. |
+
+No shared production passwords or privileged credentials are published.
+
+## API contract
+
+All protected requests use `Authorization: Bearer <token>`. The supported match ID is `demo`.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/api/health` | Service health |
+| POST | `/api/auth/signup` | Register a fan |
+| POST | `/api/auth/login` | Sign in |
+| GET | `/api/matches` | List matches |
+| GET | `/api/matches/:id/balls?since=<seq>` | Retrieve missed deliveries |
+| POST | `/api/matches/:id/predictions` | Submit an over prediction |
+| GET | `/api/matches/:id/leaderboard` | Retrieve rankings |
+| POST | `/api/matches/:id/chat` | Submit a chat message |
+| POST | `/api/matches/:id/ask` | Ask a match question |
+| POST | `/api/matches/:id/simulate` | Admin-only simulation control |
+
+**WebSocket:** `/ws?matchId=demo&since=<seq>` · sequenced JSON delivery events with `type: "ball"`.
+
+Prediction buckets are `0-5`, `6-10` and `11+`. Predictions lock at the first delivery of the selected over. The correct bucket earns 10 points. An adjacent bucket earns 3. Chat is limited to five messages per ten seconds, and abusive messages receive HTTP 422. See [OpenAPI](docs/openapi.json) for request and response details.
+
+## Security and reliability
+
+- Server-side fan and admin authorization, protected owner operations and login auditing.
+- Password hashing, signed authentication tokens, server-side validation and secret isolation.
+- Persistent sequences, ordered replay and duplicate handling across reconnects.
+- Persistent predictions with one selection per fan per over and automatic settlement.
+- AI moderation with fail-closed behavior when moderation cannot be completed.
+- Grounded AI answers use stored cricket facts and refuse unsupported questions.
+
+## Feature status
+
+These results summarize the [acceptance record](docs/M1-M7-COMPLIANCE.md) as of 27 December 2026.
 
 | Milestone | Status | Evidence and remaining limits |
 | --- | --- | --- |
@@ -29,72 +204,54 @@ Evidence reviewed on 27 December 2026. The [acceptance record](docs/M1-M7-COMPLI
 | M6 · Commentary and questions | Partial | Real batches and grounded question probes succeeded. Commentary is delayed, some lines needed retries, and a continuous 24-hour quota test remains open. |
 | M7 · Responsive experience | Partial | Recorded browser checks span 320–1440 px. Full WCAG 2.2 AA, assistive technology and interaction latency reviews remain open. |
 
-## Competition endpoint audit
+## Engineering and validation
 
-The [repository brief](docs/SPEC.md#L320-L440) lists ten HTTP operations and one native WebSocket endpoint. Their methods and names match the [HTTP contract](docs/openapi.json), [authentication routes](apps/api/auth.ts), [match routes](apps/api/index.ts) and [socket handler](apps/api/socket.ts) for the sole supported match. Substitute **demo** for `:id` or `id` and a nonnegative sequence number for `seq`. The server registers literal match paths for `demo`. Other IDs are unsupported.
-
-| Method | Required path |
-| --- | --- |
-| GET | `/api/health` |
-| POST | `/api/auth/signup` |
-| POST | `/api/auth/login` |
-| GET | `/api/matches` |
-| GET | `/api/matches/:id/balls?since=seq` |
-| POST | `/api/matches/:id/predictions` |
-| GET | `/api/matches/:id/leaderboard` |
-| POST | `/api/matches/:id/chat` |
-| POST | `/api/matches/:id/ask` |
-| POST | `/api/matches/:id/simulate` (owner only) |
-| WebSocket | `/ws?matchId=id&since=seq` |
-
-This was a source-level route check. It did not exercise production writes or simulator controls.
-
-## Production deployment
-
-As verified on 27 December 2026, Vercel serves the web app, API and WebSocket endpoint. A private Docker container on an Azure VM runs the simulator independently of browser traffic. Both runtimes share Neon PostgreSQL and Upstash Redis.
-
-**Hosting window** — The protected Azure trial expires on 25 January 2027 at 17:36 UTC. Continuous simulation from 26 through 31 January has no verified replacement host. Vercel alone cannot guarantee background timers during idle periods.
-
-See [competition evidence](docs/M1-M7-COMPLIANCE.md) and [operations](docs/RUNBOOK.md). Apply all three migrations with `npm run db` and regenerate Prisma with `npx prisma generate` before starting the updated server. Stop local processes using the Prisma DLL before regeneration on Windows. Run the persistent Node service for independent simulation. A frozen serverless instance cannot guarantee the timer runs continuously.
-
-### Owner access
-
-Supply an unused `ADMIN_EMAIL` and a unique strong `ADMIN_PASSWORD` via a trusted secret manager to a single authorized process. Run `npx tsx apps/api/admin.ts` against the intended database and remove the provisioning variables from the process environment. The command creates a new administrator and never promotes an existing fan. Sign in at `/admin`. Never put passwords on a command line or in Git.
-
-The dashboard shows paged users, successful logins since migration, simulator controls and health. Daily figures use UTC. Older registration dates are unknown. Socket counts and AI counters are per process. Restrict audit access to operators and review login events after 90 days for approved disposal. No automatic deletion is enabled.
-
-## Local setup
-
-Use Node.js 22, npm and Docker Compose. On first setup, copy [.env.example](.env.example) to .env. Replace both database password placeholders with the same random value and set an independent random JWT_SECRET. Keep .env private. See the [runbook](docs/RUNBOOK.md) for secret generation, admin provisioning and verification.
-
-~~~sh
-docker compose up -d
-npm ci
-npx prisma generate
-npm run db
+```bash
 npm run build
-npm start
-~~~
+npm run lint
+npm test
+```
 
-Open [the match centre](http://localhost:3000). Fastify serves the UI, API and WebSocket endpoint from the same origin. PostgreSQL stores match history and accounts. Redis distributes updates and supports rate limiting.
+GitHub Actions also runs integration, security, database recovery, WebSocket and browser checks through the existing workflow.
+
+For local integration and recovery checks, follow the [runbook](docs/RUNBOOK.md) with an isolated test database.
+
+- [Development progress and test evidence](docs/PROGRESS.md)
+- [M1–M7 compliance report](docs/M1-M7-COMPLIANCE.md)
+- [Competition walkthrough](docs/WALKTHROUGH.md)
+- [GitHub Actions](https://github.com/G-ethanjali/krikbuzz-live/actions)
 
 ## AI usage log
 
-| Tool | Use during development and operation | Validation and limits |
+| Tool | Usage | Verification and safeguards |
 | --- | --- | --- |
-| OpenAI Codex | Assisted with implementation, debugging, frontend refinement, tests, deployment checks, documentation and this audit. | Development assistance only. The application does not call Codex to generate match content. The acceptance record distinguishes isolated tests from public observations. |
-| Google Gemini 3.1 Flash Lite · commentary | The server sends delivery facts in batches of up to 120 and checks returned sequence numbers, player names and results. | On 27 December one 120-line batch was stored within 5.198 seconds of reservation. Individual deliveries waited 9.266–333.780 seconds. Later omissions prompted stricter validation and two further 120-line probes. |
-| Gemini · moderation | Classifies chat after local checks. | Posting requires an explicit safe verdict. Unavailable moderation pauses posting. |
-| Gemini · Ask the Match | Classifies supported question intents. | Server code computes answers from match data. Supported deterministic answers can work without Gemini. |
+| OpenAI Codex / ChatGPT | Development assistance, implementation, test support, debugging and documentation | Changes reviewed through builds, automated tests, monitoring and manual application checks |
+| Gemini | Ball commentary, chat moderation and match Q&A | Asynchronous commentary, stored-data grounding, response validation, quota controls and factual fallbacks |
 
-The reported free tier allows 500 requests per day. The application budgets 340 for commentary, 90 for moderation and 60 for questions, including retries. At maximum simulated volume, 294 perfectly filled batches would cover one day. Actual usage depends on partial batches and retries.
+AI does not determine runs, wickets or the official match state. Live scores come from the persistent simulator. See [development progress](docs/PROGRESS.md) for detailed test history.
 
-Production uses Gemini 3.1 Flash Lite. Scores appear before batched AI commentary. The app labels factual delivery summaries while generation is pending or unavailable. See [Gemini integration](ARCHITECTURE.md#gemini-integration) for timing and quota limits.
+## Limitations and next steps
 
-For local development, set `AI_KEY` and an approved Gemini `AI_MODEL` in the ignored `.env` and restart. The API pins the Gemini endpoint. Without a key, supported match questions use deterministic calculations and chat posting stays paused when moderation is unavailable.
+- The current product follows one continuously simulated match, rather than real-world sports feeds.
+- AI commentary can arrive after the score update due to batching, retries and provider limits. A full sustained daily quota test has not been established.
+- Win probability is an estimate, not a guaranteed outcome.
+- Trial hosting and managed database/Redis quotas limit continuous availability. The recorded Azure trial ends on 25 January 2027. Hosting through 31 January remains unconfirmed.
+- Larger-scale capacity, comprehensive accessibility certification and optional offline/push features require further validation or development.
 
-- [Verification record](docs/PROGRESS.md)
-- [Competition walkthrough](docs/WALKTHROUGH.md)
-- [OpenAPI contract](docs/openapi.json)
-- [Outstanding work](docs/TASKS.md)
-- [MIT license](LICENSE)
+## Documentation
+
+[Architecture](ARCHITECTURE.md) · [API specification](docs/openapi.json) · [Runbook](docs/RUNBOOK.md) · [Compliance](docs/M1-M7-COMPLIANCE.md) · [Walkthrough](docs/WALKTHROUGH.md)
+
+## License
+
+Licensed under the [MIT License](LICENSE).
+
+---
+
+<div align="center">
+
+**Krikbuzz Live** — Built by Gundapu Geethanjali
+
+[Live application](https://krikbuzz-live-chi-ecru.vercel.app/) · [GitHub repository](https://github.com/G-ethanjali/krikbuzz-live)
+
+</div>
