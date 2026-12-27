@@ -1,6 +1,12 @@
 # Krikbuzz Live
 
-Release status on 26 December 2026 remains provisional. The public preview requires a persistent replacement for continuous simulation. See the latest acceptance record before demonstrating provider features.
+[Open Krikbuzz Live](https://krikbuzz-live-chi-ecru.vercel.app/) · [System architecture](ARCHITECTURE.md)
+
+## Production deployment
+
+As verified on 27 December 2026, Vercel serves the web app, API and WebSocket endpoint. A private Docker container on an Azure VM runs the simulator independently of browser traffic. Both runtimes share Neon PostgreSQL and Upstash Redis.
+
+**Hosting window** — The protected Azure trial expires on 25 January 2027 at 17:36 UTC. Continuous simulation from 26 through 31 January has no verified replacement host. Vercel alone cannot guarantee background timers during idle periods.
 
 See [competition evidence](docs/M1-M7-COMPLIANCE.md) and [operations](docs/RUNBOOK.md). Apply all three migrations with `npm run db` and regenerate Prisma with `npx prisma generate` before starting the updated server. Stop local processes using the Prisma DLL before regeneration on Windows. Run the persistent Node service for independent simulation. A frozen serverless instance cannot guarantee the timer runs continuously.
 
@@ -27,11 +33,11 @@ npm start
 
 Open [the match centre](http://localhost:3000). Fastify serves the UI, API and WebSocket endpoint from the same origin. PostgreSQL stores match history and accounts. Redis distributes updates and supports rate limiting.
 
-## AI and public availability
+## AI availability
 
-Without AI_KEY, commentary uses labeled facts and supported match questions use deterministic calculations. Chat posting stays paused when moderation is unavailable. Set AI_KEY and an approved Gemini AI_MODEL in the ignored .env and restart. The API pins the Gemini endpoint and ignores legacy AI_URL values. Live provider verification is pending.
+Production uses Gemini 3.1 Flash Lite. Scores appear before batched AI commentary. The app labels factual delivery summaries while generation is pending or unavailable. See [Gemini integration](ARCHITECTURE.md#gemini-integration) for timing and quota limits.
 
-Public deployment is pending. Production requires an approved always-on host, DNS, TLS, persistent storage and monitoring. See the [deployment guide](docs/RUNBOOK.md#production).
+For local development, set `AI_KEY` and an approved Gemini `AI_MODEL` in the ignored `.env` and restart. The API pins the Gemini endpoint. Without a key, supported match questions use deterministic calculations and chat posting stays paused when moderation is unavailable.
 
 - [Verification record](docs/PROGRESS.md)
 - [Competition walkthrough](docs/WALKTHROUGH.md)
