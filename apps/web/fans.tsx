@@ -2,7 +2,14 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
-import { X, Trophy, Sparkles, MessagesSquare, Target } from "lucide-react";
+import {
+  UserRound,
+  X,
+  Trophy,
+  Sparkles,
+  MessagesSquare,
+  Target,
+} from "lucide-react";
 import { api, type Session } from "./live";
 import {
   buckets,
@@ -70,7 +77,10 @@ export function Account({
   });
   return (
     <Dialog.Root open={open} onOpenChange={toggle}>
-      <Dialog.Trigger>{session?.user.name || "Sign in"}</Dialog.Trigger>
+      <Dialog.Trigger className="profile">
+        <UserRound aria-hidden />
+        <span>{session?.user.name || "Sign in"}</span>
+      </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="veil" />
         <Dialog.Content className="dialog">
@@ -168,17 +178,24 @@ export function Account({
   );
 }
 type Props = { user?: Fan; login: () => void };
-export function Predict({ s, user, login }: { s: State } & Props) {
+export function Predict({
+  s,
+  user,
+  login,
+  boardOnly = false,
+  pickOnly = false,
+}: { s: State; boardOnly?: boolean; pickOnly?: boolean } & Props) {
   const next = upcoming(s),
     cache = useQueryClient();
   const history = useQuery({
     queryKey: ["predictions", user?.id, s.cycle],
-    enabled: !!user,
+    enabled: !!user && !boardOnly,
     queryFn: () => api<PickRow[]>("predictions"),
     refetchInterval: 10000,
   });
   const board = useQuery({
     queryKey: ["leaderboard", s.cycle],
+    enabled: !pickOnly,
     queryFn: () => api<Entry[]>("leaderboard"),
     refetchInterval: 10000,
   });
@@ -191,73 +208,84 @@ export function Predict({ s, user, login }: { s: State } & Props) {
   });
   return (
     <>
-      <section>
-        <h2>
-          <Target />
-          Predict the over
-        </h2>
-        {next ? (
-          <>
-            <p>
-              Innings {next.innings} · Over {next.over} / 20
-            </p>
-            <h3>How many runs?</h3>
-            <div className="flex gap-2">
-              {buckets.map((b) => (
-                <button
-                  className="grow"
-                  aria-pressed={selected?.bucket === b}
-                  disabled={!!selected || pick.isPending}
-                  key={b}
-                  onClick={() => (user ? pick.mutate(b) : login())}
-                >
-                  {b}
-                </button>
-              ))}
-            </div>
-            <small>
-              {selected
-                ? "Saved • " + selected.bucket + " runs"
-                : "Locks on the first ball, including extras."}
-            </small>
-          </>
-        ) : (
-          <p>Predictions locked</p>
-        )}
-        <p role="alert">{pick.error?.message || history.error?.message}</p>
-        <details>
-          <summary>My picks · scoring</summary>
-          <p>Exact +10 · adjacent +3 · otherwise 0</p>
-          {history.data?.map((p) => (
-            <p key={p.innings + "-" + p.over}>
-              I{p.innings} · Over {p.over} · {p.bucket} →{" "}
-              {p.total === null ? "Pending" : p.total + " runs / +" + p.points}
-            </p>
-          ))}
-        </details>
-      </section>
-      <section>
-        <h2>
-          <Trophy />
-          Leaderboard
-        </h2>
-        {board.error?.message ||
-          (!board.data?.length && <p>Ranks appear after picks settle.</p>)}
-        <div className="scroll">
-          {board.data?.map((p, i) => (
-            <div className="row" key={p.userId}>
-              <b>
-                #{i + 1} {p.name}
-                {p.userId === user?.id ? " (you)" : ""}
-              </b>
+      {!boardOnly && (
+        <section className="pickPanel">
+          <h2>
+            <Target />
+            Predict the over
+          </h2>
+          {next ? (
+            <>
+              <p>
+                Innings {next.innings} · Over {next.over} / 20
+              </p>
+              <h3>How many runs?</h3>
+              <div className="flex gap-2">
+                {buckets.map((b) => (
+                  <button
+                    className="grow"
+                    aria-pressed={selected?.bucket === b}
+                    disabled={!!selected || pick.isPending || history.isLoading}
+                    key={b}
+                    onClick={() => (user ? pick.mutate(b) : login())}
+                  >
+                    {b}
+                  </button>
+                ))}
+              </div>
               <small>
-                {p.correct}/{p.settled} exact
+                {selected
+                  ? "Saved • " + selected.bucket + " runs"
+                  : "Locks on the first ball, including extras."}
               </small>
-              <strong>{p.points} pts</strong>
-            </div>
-          ))}
-        </div>
-      </section>
+            </>
+          ) : (
+            <p>Predictions locked</p>
+          )}
+          <p role="alert">{pick.error?.message || history.error?.message}</p>
+          <details>
+            <summary>My picks · scoring</summary>
+            <p>Exact +10 · adjacent +3 · otherwise 0</p>
+            {history.data?.map((p) => (
+              <p key={p.innings + "-" + p.over}>
+                I{p.innings} · Over {p.over} · {p.bucket} →{" "}
+                {p.total === null
+                  ? "Pending"
+                  : p.total + " runs / +" + p.points}
+              </p>
+            ))}
+          </details>
+        </section>
+      )}
+      {!pickOnly && (
+        <section className="ranks">
+          <h2>
+            <Trophy />
+            Leaderboard
+          </h2>
+          {board.isLoading ? (
+            <p>Loading standings…</p>
+          ) : board.error ? (
+            <p role="alert">{board.error.message}</p>
+          ) : (
+            !board.data?.length && <p>Ranks appear after picks settle.</p>
+          )}
+          <div className="scroll">
+            {board.data?.map((p, i) => (
+              <div className="row" key={p.userId}>
+                <b>
+                  <span className="rank">#{i + 1}</span> {p.name}
+                  {p.userId === user?.id ? " (you)" : ""}
+                </b>
+                <small>
+                  {p.correct}/{p.settled} exact
+                </small>
+                <strong>{p.points} pts</strong>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }
@@ -297,7 +325,7 @@ export function Talk({ ai, user, login }: Props & { ai: boolean }) {
     },
   });
   return (
-    <section>
+    <section className="talk">
       <h2>
         {ai ? (
           <>
@@ -312,15 +340,17 @@ export function Talk({ ai, user, login }: Props & { ai: boolean }) {
         )}
       </h2>
       <small role="status">
-        {provider.data?.status === "connected"
-          ? ai
-            ? "AI assisted · Verified match statistics"
-            : "Moderation connected"
-          : provider.data?.status === "unverified"
-            ? "AI connection unverified"
-            : ai
-              ? "AI unavailable · Match statistics only"
-              : "Chat paused · Moderation unavailable"}
+        {provider.isLoading
+          ? "Checking service…"
+          : provider.data?.status === "connected"
+            ? ai
+              ? "AI assisted · Verified match statistics"
+              : "Moderation connected"
+            : provider.data?.status === "unverified"
+              ? "AI connection unverified"
+              : ai
+                ? "AI unavailable · Match statistics only"
+                : "Chat paused · Moderation unavailable"}
       </small>
       {ai && (
         <select
@@ -362,8 +392,14 @@ export function Talk({ ai, user, login }: Props & { ai: boolean }) {
       <p role="alert">{send.error?.message || chat.error?.message}</p>
       <div className="scroll">
         {ai ? (
-          history.map((line, i) => <p key={i}>{line}</p>)
-        ) : chat.data?.length ? (
+          history.length ? (
+            history.map((line, i) => <article key={i}>{line}</article>)
+          ) : (
+            <p>Choose a question or ask about the current match.</p>
+          )
+        ) : chat.isLoading ? (
+          <p>Loading messages…</p>
+        ) : chat.error ? null : chat.data?.length ? (
           chat.data.map((m) => (
             <article key={m.id}>
               <b>{m.user.name}</b>{" "}

@@ -131,6 +131,9 @@ export function useLive() {
     data,
     error,
     refetch,
+    loading: feed.isLoading,
+    failed: !!feed.error,
+    retry: () => void feed.refetch(),
     online: online && !error,
     balls:
       feed.data?.filter(

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Radio, Activity } from "lucide-react";
+import { Radio, Activity, Users } from "lucide-react";
 import {
   bowler,
   notation,
@@ -28,7 +28,7 @@ export function Crest({ i }: { i: number }) {
     </svg>
   );
 }
-function Chip({ b }: { b: Delivery }) {
+export function Chip({ b }: { b: Delivery }) {
   return <span className={"chip e" + b.event}>{b.event}</span>;
 }
 export function Score({
@@ -41,7 +41,6 @@ export function Score({
   status: string;
 }) {
   const c = s.cards[s.i],
-    p = bowler(c),
     target = s.cards[0].r + 1;
   return (
     <section className="score">
@@ -57,17 +56,17 @@ export function Score({
             <Crest i={i} />
             <div>
               <h2>{teams[i]}</h2>
-              {k && !s.i ? (
-                <p>Yet to bat</p>
-              ) : (
-                <>
-                  <span className="number">
-                    {s.cards[i].r}/{s.cards[i].w}
-                  </span>{" "}
-                  <small>({notation(s.cards[i].b)})</small>
-                </>
-              )}
             </div>
+            {k && !s.i ? (
+              <small>Yet to bat</small>
+            ) : (
+              <div className="runs">
+                <span className="number">
+                  {s.cards[i].r}/{s.cards[i].w}
+                </span>{" "}
+                <small>({notation(s.cards[i].b)})</small>
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -96,46 +95,114 @@ export function Score({
               {target - c.r} needed from {120 - c.b} balls
             </strong>
           )}
-          <div className="players">
-            {[c.a, c.n].map((n, i) => (
-              <div key={n}>
-                <small>{i ? "Non-striker" : "On strike"}</small>
-                <br />
-                {c.bat[n].name}{" "}
-                <b>
-                  {c.bat[n].r} ({c.bat[n].b})
-                </b>
-              </div>
-            ))}
-            <div>
-              <small>Bowling</small>
-              <br />
-              {p.name}{" "}
-              <b>
-                {p.w}/{p.r}
-              </b>
-            </div>
-          </div>
         </>
       )}
       <div className="recent">
-        <small>Recent</small>
-        {balls
-          .slice(0, 6)
-          .reverse()
-          .map((b) => (
-            <Chip key={b.seq} b={b} />
-          ))}
+        <small>Last six</small>
+        {balls.length ? (
+          balls
+            .slice(0, 6)
+            .reverse()
+            .map((b) => <Chip key={b.seq} b={b} />)
+        ) : (
+          <small>Waiting for play</small>
+        )}
       </div>
     </section>
   );
 }
-export function Feed({ balls }: { balls: Delivery[] }) {
+export function Players({ s }: { s: State }) {
+  const c = s.cards[s.i],
+    p = bowler(c);
+  return (
+    <section className="playersCard">
+      <h2>
+        <Users />
+        At the crease
+      </h2>
+      {s.result ? (
+        <strong>{s.result}</strong>
+      ) : (
+        <>
+          <table>
+            <thead>
+              <tr>
+                <th>Batting</th>
+                <th>R</th>
+                <th>B</th>
+                <th>SR</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[c.a, c.n].map((n, i) => {
+                const a = c.bat[n];
+                return (
+                  <tr key={n}>
+                    <td>
+                      <b>{a.name}</b>
+                      {!i && (
+                        <strong title="On strike" aria-label="On strike">
+                          {" "}
+                          *
+                        </strong>
+                      )}
+                    </td>
+                    <td>
+                      <b>{a.r}</b>
+                    </td>
+                    <td>{a.b}</td>
+                    <td>{a.b ? ((a.r * 100) / a.b).toFixed(1) : "—"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <table>
+            <thead>
+              <tr>
+                <th>Bowling</th>
+                <th>O</th>
+                <th>R</th>
+                <th>W</th>
+                <th>Econ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <b>{p.name}</b>
+                </td>
+                <td>{notation(p.b)}</td>
+                <td>{p.r}</td>
+                <td>
+                  <b>{p.w}</b>
+                </td>
+                <td>{rate(p.r, p.b)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <small>* On strike</small>
+        </>
+      )}
+    </section>
+  );
+}
+export function Feed({
+  balls,
+  preview = false,
+}: {
+  balls: Delivery[];
+  preview?: boolean;
+}) {
   const [filter, set] = useState("All");
   const rows = balls.filter(
     (b) =>
       filter === "All" ||
-      (filter === "Wickets" ? b.event === "W" : ["4", "6"].includes(b.event)),
+      (filter === "Wickets"
+        ? b.event === "W"
+        : filter === "AI"
+          ? b.ai
+          : ["4", "6"].includes(b.event)),
   );
   return (
     <section>
@@ -149,32 +216,31 @@ export function Feed({ balls }: { balls: Delivery[] }) {
           value={filter}
           onChange={(e) => set(e.target.value)}
         >
-          {["All", "Boundaries", "Wickets"].map((k) => (
+          {["All", "Boundaries", "Wickets", "AI"].map((k) => (
             <option key={k}>{k}</option>
           ))}
         </select>
       </div>
       <div className="timeline">
         {!rows.length && <p>No matching deliveries yet.</p>}
-        {rows.map((b) => (
+        {(preview ? rows.slice(0, 4) : rows).map((b) => (
           <article key={b.seq}>
             {b.closed && (
               <strong>
-                Innings {b.innings} · Over {b.over} ended · {b.total} runs ·{" "}
-                {b.score}
+                Innings {b.innings} · Over {b.over} ended · {b.total}{" "}
+                {b.total === 1 ? "run" : "runs"} · {b.score}
               </strong>
             )}
             <div className="delivery">
               <small>{b.label}</small>
               <Chip b={b} />
               <div>
-                <b>
-                  {b.bowler} to {b.batter} · {b.runs} run
-                  {b.runs !== 1 ? "s" : ""}
-                </b>
+                <b>{b.ai ? b.commentary : b.bowler + " to " + b.batter}</b>
                 <p>
-                  {b.ai ? "AI" : "Facts"} ·{" "}
-                  {b.commentary || b.event + " · " + b.score}
+                  <span className={b.ai ? "aiTag" : ""}>
+                    {b.ai ? "AI" : "Facts"}
+                  </span>{" "}
+                  · {b.score} · Innings {b.innings}
                 </p>
               </div>
             </div>
@@ -184,8 +250,8 @@ export function Feed({ balls }: { balls: Delivery[] }) {
     </section>
   );
 }
-export function Stats({ s }: { s: State }) {
-  const [i, set] = useState(s.i),
+export function Stats({ s, team }: { s: State; team?: number }) {
+  const [i, set] = useState(Math.min(team ?? s.i, s.i)),
     c = s.cards[i];
   return (
     <section>
@@ -203,18 +269,9 @@ export function Stats({ s }: { s: State }) {
           {t}
         </button>
       ))}
-      <h3>Runs per over</h3>
-      <div className="bars">
-        {c.overs.map((n, j) => (
-          <span
-            key={j}
-            style={{ height: 20 + (80 * n) / Math.max(1, ...c.overs) + "%" }}
-            title={"Over " + (j + 1)}
-          >
-            {n}
-          </span>
-        ))}
-      </div>
+      <p>
+        {c.r}/{c.w} · {notation(c.b)} overs · Run rate {rate(c.r, c.b)}
+      </p>
       <table>
         <thead>
           <tr>
