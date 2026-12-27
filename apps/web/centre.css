@@ -78,7 +78,12 @@
 .hub .rail button[aria-current],
 .drawer nav button[aria-current] {
   background: color-mix(in srgb, var(--action) 13%, transparent);
-  color: var(--action);
+  color: var(--ink);
+  box-shadow: inset 3px 0 var(--action);
+}
+:is(.hub .rail, .drawer) nav button:is(:hover, :focus-visible) {
+  background: var(--lift);
+  color: var(--ink);
 }
 .hub .rail .fold {
   border-top: 1px solid var(--line);
@@ -200,6 +205,7 @@
   padding-right: 16px;
 }
 .ticker .chip {
+  flex-shrink: 0;
   width: 26px;
   font-size: 12px;
 }
@@ -335,9 +341,11 @@
   color: var(--ink);
 }
 .recent {
+  flex-wrap: wrap;
   gap: 7px;
 }
 .recent small:first-child {
+  flex-basis: 100%;
   margin-right: 5px;
 }
 .recent .chip {
@@ -442,8 +450,18 @@
 }
 .talk input,
 .talk select {
+  width: 100%;
+  min-width: 0;
+  margin-block: 6px;
   border-color: var(--line);
   min-height: 48px;
+}
+.talk .scroll article {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.pickPanel button[aria-pressed="true"] {
+  opacity: 1;
 }
 .talk .scroll article b {
   color: var(--action);

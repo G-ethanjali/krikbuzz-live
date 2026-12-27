@@ -1,4 +1,29 @@
 import { test, expect } from "@playwright/test";
+test("sidebar, keyboard search, theme, notifications and mobile menu", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const button = (name: string | RegExp) => page.getByRole("button", { name });
+  await button(/Enter Match Centre/).click();
+  await button("Collapse sidebar").click();
+  await button("Expand sidebar").click();
+  await button("Toggle theme").click();
+  await expect(page.locator("html")).toHaveClass(/light/);
+  await button("Toggle theme").click();
+  await button(/^Notifications/).click();
+  await button("Close notifications").click();
+  await button("Search matches").focus();
+  await page.keyboard.press("Enter");
+  const query = page.getByRole("searchbox");
+  await query.fill("Jaipur");
+  await expect(button(/Jaipur Falcons vs Kochi Tides/)).toBeVisible();
+  await query.fill("Sharma");
+  await button(/A Sharma/).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 900 });
+  await button("Open menu").click();
+  await button(/^Stats$/).click();
+  await expect(page.getByText("Runs per over")).toBeVisible();
+});
 test("responsive centre, signup, question, prediction and sign out", async ({
   page,
 }) => {
@@ -26,7 +51,7 @@ test("responsive centre, signup, question, prediction and sign out", async ({
     await page.evaluate(() => Reflect.get(window, "perf")),
   );
   await page.getByText("Enter Match Centre").click();
-  for (const width of [320, 360, 375, 390, 768, 1024, 1440, 1920]) {
+  for (const width of [320, 360, 375, 390, 414, 768, 1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(page.locator(".recent .chip").first()).toBeVisible();
     await page.screenshot({ path: "test-results/" + width + ".png" });

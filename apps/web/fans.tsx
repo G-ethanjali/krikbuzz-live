@@ -219,7 +219,7 @@ export function Predict({
               <p>
                 Innings {next.innings} · Over {next.over} / 20
               </p>
-              <h3>How many runs?</h3>
+              <h3>Predict total runs in the next over</h3>
               <div className="flex gap-2">
                 {buckets.map((b) => (
                   <button
@@ -233,10 +233,13 @@ export function Predict({
                   </button>
                 ))}
               </div>
-              <small>
-                {selected
+              <small role="status">
+                {!user ? "Sign in to predict. Picks lock on the first delivery, including extras."
+                  : history.isLoading ? "Checking predictions…"
+                  : pick.isPending ? "Submitting prediction…"
+                  : selected
                   ? "Saved • " + selected.bucket + " runs"
-                  : "Locks on the first ball, including extras."}
+                  : "Open · Choose once. Locks on the first delivery, including extras."}
               </small>
             </>
           ) : (
@@ -244,13 +247,13 @@ export function Predict({
           )}
           <p role="alert">{pick.error?.message || history.error?.message}</p>
           <details>
-            <summary>My picks · scoring</summary>
+            <summary>My Predictions &amp; Scoring Rules</summary>
             <p>Exact +10 · adjacent +3 · otherwise 0</p>
             {history.data?.map((p) => (
               <p key={p.innings + "-" + p.over}>
                 I{p.innings} · Over {p.over} · {p.bucket} →{" "}
                 {p.total === null
-                  ? "Pending"
+                  ? (p === selected ? "Submitted" : "Locked · Awaiting result")
                   : p.total + " runs / +" + p.points}
               </p>
             ))}
@@ -268,7 +271,7 @@ export function Predict({
           ) : board.error ? (
             <p role="alert">{board.error.message}</p>
           ) : (
-            !board.data?.length && <p>Ranks appear after picks settle.</p>
+            !board.data?.length && <p>Predict an over to join. Ranks appear after predictions settle.</p>
           )}
           <div className="scroll">
             {board.data?.map((p, i) => (
@@ -341,25 +344,30 @@ export function Talk({ ai, user, login }: Props & { ai: boolean }) {
       </h2>
       <small role="status">
         {provider.isLoading
-          ? "Checking service…"
+          ? "Checking Gemini…"
+          : provider.isError ? "Gemini status unavailable"
+          : provider.data?.status === "cooldown"
+            ? ai ? "Gemini paused · Match statistics only" : "Chat paused · Moderation temporarily unavailable"
           : provider.data?.status === "connected"
             ? ai
-              ? "AI assisted · Verified match statistics"
-              : "Moderation connected"
+              ? "Gemini available · Answers use match data"
+              : "Gemini moderation available"
             : provider.data?.status === "unverified"
-              ? "AI connection unverified"
+              ? "Gemini configured · Awaiting a successful request"
               : ai
                 ? "AI unavailable · Match statistics only"
                 : "Chat paused · Moderation unavailable"}
       </small>
+      {!user && <p>{ai ? "Sign in to ask a question." : "Sign in to send a message."}</p>}
       {ai && (
         <select
+          disabled={send.isPending}
           aria-label="Suggested questions"
           value=""
           onChange={(e) => edit(e.target.value)}
         >
           <option value="" disabled>
-            Try a match question
+            Suggested questions
           </option>
           {suggestions.map((q) => (
             <option key={q}>{q}</option>
@@ -374,6 +382,8 @@ export function Talk({ ai, user, login }: Props & { ai: boolean }) {
         }}
       >
         <input
+          disabled={send.isPending}
+          aria-describedby={ai ? "question-count" : "message-count"}
           maxLength={max}
           aria-label={ai ? "Question" : "Message"}
           value={text}
@@ -381,16 +391,16 @@ export function Talk({ ai, user, login }: Props & { ai: boolean }) {
           placeholder={ai ? "Ask about the score…" : "Join the conversation…"}
         />
         <div className="row">
-          <small>
-            {text.length}/{max}
+          <small id={ai ? "question-count" : "message-count"}>
+            {text.length}/{max} characters
           </small>
           <button className="primary" disabled={send.isPending || !text.trim()}>
-            {send.isPending ? "Working…" : ai ? "Ask" : "Send"}
+            {send.isPending ? (ai ? "Answering…" : "Sending…") : ai ? "Ask" : "Send"}
           </button>
         </div>
       </form>
       <p role="alert">{send.error?.message || chat.error?.message}</p>
-      <div className="scroll">
+      <div className="scroll" aria-live={ai ? "polite" : "off"}>
         {ai ? (
           history.length ? (
             history.map((line, i) => <article key={i}>{line}</article>)

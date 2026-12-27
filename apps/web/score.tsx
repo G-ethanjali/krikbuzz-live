@@ -45,10 +45,10 @@ export function Score({
   return (
     <section className="score">
       <div className="row">
-        <small role="status" className={status === "Live" ? "good" : ""}>
+        <small role="status" className={status === "Live updates" ? "good" : ""}>
           ● {status}
         </small>
-        <small>T20 · Simulated · Match {s.cycle}</small>
+        <small>T20 · Simulated match</small>
       </div>
       <div className="teams">
         {[s.i, 1 - s.i].map((i, k) => (
@@ -98,7 +98,7 @@ export function Score({
         </>
       )}
       <div className="recent">
-        <small>Last six</small>
+        <small>Last six deliveries</small>
         {balls.length ? (
           balls
             .slice(0, 6)
@@ -160,7 +160,7 @@ export function Players({ s }: { s: State }) {
           <table>
             <thead>
               <tr>
-                <th>Bowling</th>
+                <th>{c.attempts ? "Bowling" : "Next bowler"}</th>
                 <th>O</th>
                 <th>R</th>
                 <th>W</th>
@@ -235,10 +235,12 @@ export function Feed({
               <small>{b.label}</small>
               <Chip b={b} />
               <div>
-                <b>{b.ai ? b.commentary : b.bowler + " to " + b.batter}</b>
+                <b>{b.commentary ?? b.bowler + " to " + b.batter}</b>
                 <p>
                   <span className={b.ai ? "aiTag" : ""}>
-                    {b.ai ? "AI" : "Facts"}
+                    {b.ai ? "AI commentary" : b.commentary
+                      ? "Factual ball update"
+                      : "Factual ball update · Commentary pending"}
                   </span>{" "}
                   · {b.score} · Innings {b.innings}
                 </p>

@@ -15,6 +15,8 @@ There is no shared demo password. Owner access is restricted to authorized opera
 
 ## M1–M7 feature status
 
+The local interface labels the T20 simulation and distinguishes pending commentary, factual ball updates and AI commentary. Open **My Predictions & Scoring Rules** under Predict for submitted picks and points. The latest local checks are in [PROGRESS.md](docs/PROGRESS.md). They do not establish a new production release.
+
 Evidence reviewed on 27 December 2026. The [acceptance record](docs/M1-M7-COMPLIANCE.md) contains multiple release snapshots. The later Azure worker results supersede the earlier idle-simulation failure. These statuses describe the scope of recorded tests.
 
 | Milestone | Status | Evidence and remaining limits |

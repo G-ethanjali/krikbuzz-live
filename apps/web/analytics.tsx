@@ -59,6 +59,10 @@ export function Chart({ s, kind }: { s: State; kind: Kind }) {
         </p>
       ) : (
         <>
+          <small>
+            Horizontal axis · {bars ? "Over number" : "Overs bowled (6 legal balls each)"}
+            {" · "}Vertical axis · {bars ? "Runs in each over" : worm ? "Total runs" : "Cumulative run rate"}
+          </small>
           <div className="legend">
             {data.map((a, i) => (
               <span key={i} className={"series s" + i}>

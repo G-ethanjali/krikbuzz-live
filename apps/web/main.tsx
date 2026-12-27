@@ -64,7 +64,7 @@ function App() {
     status = !online
       ? "Offline · last known"
       : data?.running
-        ? "Live"
+        ? "Live updates"
         : "Paused";
   return (
     <div className={admin ? "" : "hub" + (mini ? " mini" : "")}>

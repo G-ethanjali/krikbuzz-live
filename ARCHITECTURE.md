@@ -73,6 +73,8 @@ At over closure, the actual total falls into **0–5**, **6–10** or **11+**. A
 
 ## Gemini integration
 
+The feed uses the stored AI flag and commentary text to label each delivery. With no text yet, it shows the bowler and batter while commentary is pending. A stored fallback remains a factual ball update. The provider status describes the responding API process and does not prove that a particular answer used Gemini or that the worker has quota remaining.
+
 [The AI adapter](apps/api/ai.ts) calls Google's OpenAI-compatible endpoint from the server. Production uses `gemini-3.1-flash-lite`.
 
 - **Commentary** starts with a factual summary. The worker selects up to 120 pending deliveries in sequence order. A smaller batch becomes eligible once its oldest delivery has waited six minutes. The adapter checks sequence identity, player names, result text and permitted wording before storing generated lines. Unaccepted deliveries remain eligible for later processing.
